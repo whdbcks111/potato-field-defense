@@ -1,9 +1,10 @@
 # UnrealFinalProject
 
-UE 5.8용 빈 3D Blueprint 프로젝트입니다. [UnrealFinalProject.uproject](UnrealFinalProject.uproject)를 열면 `/Game/Maps/Blank`에서 시작합니다.
+UE 5.8용 감자밭 디펜스 프로토타입입니다. [UnrealFinalProject.uproject](UnrealFinalProject.uproject)를 열고 **Play**를 누르면 감자밭에서 쿼터뷰로 플레이어를 움직일 수 있습니다.
 
 - [개발 지침](AGENTS.md)
 - [감자밭을 지켜라 기획 초안](docs/potato-field-defense.md)
+- [감자밭 플레이 공간과 캐릭터](docs/farm-play-space.md)
 - [개발과 검증](docs/development.md)
 - [프로젝트 스킬](.agents/skills)
 

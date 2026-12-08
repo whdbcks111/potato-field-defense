@@ -2,7 +2,7 @@
 
 ## 프로젝트 열기
 
-설치된 UE 5.8.4의 Unreal Editor에서 루트의 `UnrealFinalProject.uproject`를 엽니다. `Config/DefaultEngine.ini`의 `EditorStartupMap`과 `GameDefaultMap`은 `/Game/Maps/Blank`를 가리킵니다. 시작 레벨이 비어 있으므로 게임 화면을 만들 때는 레벨과 게임 모드에 필요한 설정을 함께 연결합니다.
+설치된 UE 5.8.4의 Unreal Editor에서 루트의 `UnrealFinalProject.uproject`를 엽니다. `Config/DefaultEngine.ini`의 `EditorStartupMap`과 `GameDefaultMap`은 감자밭 플레이 맵인 `/Game/Maps/L_Farm`을 가리킵니다. 맵을 열고 **Play**를 눌러 WASD 이동을 확인합니다.
 
 `EngineAssociation`은 이 PC에 등록된 UE 5.8 설치를 가리킵니다. 다른 PC에서 엔진을 선택하라는 메시지가 나오면 해당 PC에 설치된 UE 5.8을 지정합니다.
 
