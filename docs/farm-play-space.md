@@ -14,6 +14,12 @@
 
 Content Browser의 `Content/Rendering/Toon/MI_PP_FarmToon`에서 **Shadow Tint**와 **Shadow Strength**로 그림자 색과 강도를 바꿉니다. **Outline Tint**와 **Outline Width**로 선의 색과 두께를 바꿉니다. 외곽선 폭 기본값은 1.05픽셀입니다. 다른 맵에서도 같은 스타일을 쓰려면 무한 범위 Post Process Volume에 이 인스턴스를 추가합니다.
 
-## 캐릭터 교체 위치
+## 농부 캐릭터
 
-`Content/Character/Player/BP_FarmPlayer.uasset`에서 캐릭터의 **Mesh**와 **Anim Class**를 교체합니다. 현재는 [Epic의 Third Person 템플릿](https://dev.epicgames.com/documentation/unreal-engine/third-person-template-in-unreal-engine)의 Quinn 메시와 이동 애니메이션을 사용합니다. 카메라와 충돌 캡슐은 같은 Blueprint의 별도 컴포넌트에서 편집할 수 있습니다. 농부 모델의 리그가 다르면 IK Retargeter로 걷기 애니메이션을 옮깁니다. 농부의 기본 텍스처를 일반 불투명 머티리얼에 연결하면 맵의 툰 후처리가 그 위에 적용됩니다.
+`BP_FarmPlayer`의 **Mesh**는 `SKM_Farmer`, **Anim Class**는 `ABP_Farmer`입니다. 관련 에셋은 `Content/Character/Player/Farmer`에 있습니다. `ABP_Farmer`는 바닥과 평행한 이동 속도를 읽어 `A_Farmer_Idle`과 `A_Farmer_Walk`를 섞습니다. 이동 거리는 Character Movement가 계산하고, 걷기 클립은 제자리에서 반복됩니다. 걸음에 맞춘 최고 이동 속도는 180 cm/s이며, `BP_FarmPlayer`의 **Character Movement → Max Walk Speed**에서 조절합니다.
+
+`M_Farmer`는 `T_Farmer_BaseColor`를 사용하는 불투명 머티리얼입니다. 농부에게도 맵의 **Farm Toon Rendering**이 하늘색 그림자와 얇은 외곽선을 적용합니다.
+
+모델과 색상 텍스처는 Meshy Text to 3D API로 생성했습니다. UE5 Mannequin 템플릿으로 리깅한 뒤 농부 전용 스켈레톤으로 가져왔습니다. 걷기는 리깅에 포함된 클립이고 대기는 Meshy 애니메이션 라이브러리의 Idle입니다. [Meshy 이용약관](https://www.meshy.ai/terms-of-use)
+
+UE 5.8.4에서 플레이어와 애니메이션 Blueprint를 컴파일했습니다. `L_Farm`의 PIE에서 WASD 네 방향 이동, 이동 방향을 향하는 메시, 걷는 동안의 발 본 움직임, 키를 떼었을 때 대기로 돌아가는 동작을 확인했습니다.
