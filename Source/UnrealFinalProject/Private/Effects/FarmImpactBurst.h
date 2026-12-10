@@ -10,7 +10,8 @@ enum class EFarmImpactKind : uint8
 {
 	Slingshot,
 	Cannon,
-	CropBreak
+	CropBreak,
+	ZombieDefeat
 };
 
 UCLASS(NotBlueprintable)

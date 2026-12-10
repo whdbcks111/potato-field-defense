@@ -4,6 +4,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Effects/FarmCombatEffects.h"
+#include "Effects/FarmImpactBurst.h"
 #include "Engine/DamageEvents.h"
 #include "Engine/World.h"
 #include "Engine/SkeletalMesh.h"
@@ -13,6 +14,7 @@
 namespace
 {
 	constexpr float KnockbackDuration = .24f;
+	constexpr float DefeatHoldDuration = .45f;
 }
 
 AFarmSweetPotatoZombie::AFarmSweetPotatoZombie()
@@ -73,7 +75,10 @@ void AFarmSweetPotatoZombie::FindPlant()
 void AFarmSweetPotatoZombie::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	HitFlash.Update(DeltaSeconds);
+	if (Health > 0.0f)
+	{
+		HitFlash.Update(DeltaSeconds);
+	}
 	if (UpdateKnockback(DeltaSeconds) || Health <= 0.0f)
 	{
 		return;
@@ -188,10 +193,18 @@ float AFarmSweetPotatoZombie::TakeDamage(float DamageAmount, const FDamageEvent&
 	{
 		GetCharacterMovement()->DisableMovement();
 		GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Ignore);
-		SetActorScale3D(GetActorScale3D() * .78f);
-		SetLifeSpan(FFarmHitFlash::Duration);
+		SetLifeSpan(DefeatHoldDuration);
 	}
 	return Applied;
+}
+
+void AFarmSweetPotatoZombie::LifeSpanExpired()
+{
+	if (Health <= 0.0f)
+	{
+		AFarmImpactBurst::Spawn(*GetWorld(), CombatEffects, EFarmImpactKind::ZombieDefeat, GetMesh()->Bounds.Origin);
+	}
+	Super::LifeSpanExpired();
 }
 
 bool AFarmSweetPotatoZombie::UpdateKnockback(float DeltaSeconds)

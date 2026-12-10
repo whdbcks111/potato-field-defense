@@ -68,6 +68,11 @@ void AFarmImpactBurst::Start(const UFarmCombatEffects& Effects, EFarmImpactKind 
 		FillParticles(*Puffs, PuffParticles, Effects, Random, FLinearColor(.62f, .32f, .13f), 11, 122.0f, 13.0f, .83f, .46f);
 		SetLifeSpan(.66f);
 		break;
+	case EFarmImpactKind::ZombieDefeat:
+		FillParticles(*Fragments, FragmentParticles, Effects, Random, FLinearColor(.65f, .23f, .79f), 21, 220.0f, 12.0f, .52f, .56f);
+		FillParticles(*Puffs, PuffParticles, Effects, Random, FLinearColor(1.0f, .91f, .82f), 9, 126.0f, 21.0f, .87f, .42f);
+		SetLifeSpan(.65f);
+		break;
 	}
 }
 
