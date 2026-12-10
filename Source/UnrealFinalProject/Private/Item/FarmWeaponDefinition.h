@@ -26,4 +26,25 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Weapon")
 	FRotator GripRotation = FRotator::ZeroRotator;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Attack")
+	TObjectPtr<UStaticMesh> ProjectileMesh;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (ClampMin = "1"))
+	float Damage = 1.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (Units = "s", ClampMin = "0.05"))
+	float AttackInterval = .42f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (ClampMin = "1"))
+	float ProjectileSpeed = 1450.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (Units = "cm", ClampMin = "1"))
+	float ProjectileRange = 1450.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (Units = "cm", ClampMin = "0"))
+	float SplashRadius = 0.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (ClampMin = "0.1"))
+	float ProjectileScale = 1.0f;
 };

@@ -8,6 +8,7 @@
 - 지침·설계·API 설명·검증 기록·필요한 주석은 한국어로 쓴다. 식별자, Unreal API, 에셋 경로와 명령은 원래 표기를 쓴다.
 - 변경할 동작과 검증 방법을 먼저 정한다. 관련 없는 포맷 변경, 전체 재생성, 플러그인 설치는 작업에 섞지 않는다.
 - 사용자 피드백에서 앞으로도 적용할 작업 방식과 디자인 기준을 찾으면 결과물과 해당 프로젝트 스킬을 함께 수정한다.
+- 작업이 한 단계 끝날 때마다 바뀐 내용과 확인한 결과를 짧게 공유한다. 시각 작업은 시안이나 실제 에디터·플레이 캡처를 해당 단계에서 보여 준다.
 
 ## 구조와 코드
 
@@ -44,6 +45,7 @@
 
 - UI에는 [unreal-ui-design](.agents/skills/unreal-ui-design/SKILL.md)을, 보스의 예고 표시에는 [unreal-boss-attack-telegraph](.agents/skills/unreal-boss-attack-telegraph/SKILL.md)를 적용한다.
 - 작물 성장이나 수확 상호작용은 [unreal-farm-interaction](.agents/skills/unreal-farm-interaction/SKILL.md)을 적용한다.
+- 무기 공격이나 감자밭을 노리는 고구마 좀비는 [unreal-farm-defense](.agents/skills/unreal-farm-defense/SKILL.md)를 적용한다.
 - 툰 스타일이 필요하면 머티리얼·포스트 프로세스를 선택하고, 원본의 화면 기준 2픽셀 외곽선을 시각 기준으로 사용한다. 실제 해상도에서 얼굴 내부 번짐, 스켈레탈 메시·모프, 그림자·깊이 경계를 확인한다. Custom Depth/Stencil을 쓸 경우 기존 값의 소유권을 확인한다.
 - [개발과 검증](docs/development.md)에 따라 Blueprint 컴파일, PIE, C++ 빌드나 패키징 중 변경에 해당하는 항목을 실행한다. 종료 코드와 내부 로그, 저장된 레벨·에셋 결과를 함께 확인한다. 테스트를 위해 운영 타입의 내부 상태를 공개하지 않는다.
 - 설계, API, 검증 기록은 `docs`에 모은다. 실제로 제공되는 API와 검증한 범위를 기록한다. 작업 기록을 외부 서비스에 남길 때는 사용자가 지정한 대상과 범위를 확인한다.

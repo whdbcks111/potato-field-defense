@@ -37,6 +37,7 @@ protected:
 private:
 	void StartInteraction();
 	void StopInteraction();
+	void AttackWithWeapon();
 	void DisplayHarvest(int32 Amount, int32 Total, const FVector& Position);
 	void UpdateHarvestPresentation();
 	void StopHarvestPresentation();
@@ -45,6 +46,9 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Farm|Input")
 	TObjectPtr<UInputAction> InteractionAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Farm|Input")
+	TObjectPtr<UInputAction> AttackAction;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Farm|Input")
 	TObjectPtr<UInputMappingContext> InteractionMapping;
@@ -85,5 +89,6 @@ private:
 	TWeakObjectPtr<USkeletalMeshComponent> HarvestingMesh;
 	TWeakObjectPtr<UFarmWeaponShopTarget> ActiveShop;
 	TWeakObjectPtr<APawn> WeaponPawn;
+	double NextAllowedAttack = 0.0;
 	bool bCursorWasVisible = false;
 };

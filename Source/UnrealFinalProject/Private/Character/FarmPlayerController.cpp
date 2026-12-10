@@ -2,9 +2,12 @@
 
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
+#include "Character/FarmSweetPotatoZombie.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Gameplay/FarmWeaponShopTarget.h"
@@ -16,6 +19,7 @@
 #include "Inventory/PotatoWalletComponent.h"
 #include "Item/FarmWeaponDefinition.h"
 #include "Math/RotationMatrix.h"
+#include "Projectile/FarmPotatoProjectile.h"
 #include "UI/FarmHarvestHUD.h"
 #include "UI/FarmWeaponShop.h"
 
@@ -63,11 +67,20 @@ void AFarmPlayerController::BeginPlay()
 void AFarmPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
-	if (auto* EnhancedInput = Cast<UEnhancedInputComponent>(InputComponent); EnhancedInput && InteractionAction)
+	UEnhancedInputComponent* EnhancedInput = Cast<UEnhancedInputComponent>(InputComponent);
+	if (!EnhancedInput)
+	{
+		return;
+	}
+	if (InteractionAction)
 	{
 		EnhancedInput->BindAction(InteractionAction, ETriggerEvent::Started, this, &AFarmPlayerController::StartInteraction);
 		EnhancedInput->BindAction(InteractionAction, ETriggerEvent::Completed, this, &AFarmPlayerController::StopInteraction);
 		EnhancedInput->BindAction(InteractionAction, ETriggerEvent::Canceled, this, &AFarmPlayerController::StopInteraction);
+	}
+	if (AttackAction)
+	{
+		EnhancedInput->BindAction(AttackAction, ETriggerEvent::Started, this, &AFarmPlayerController::AttackWithWeapon);
 	}
 }
 
@@ -195,9 +208,19 @@ void AFarmPlayerController::CloseWeaponShop()
 	WeaponShop->RemoveFromParent();
 	WeaponShop = nullptr;
 	ActiveShop.Reset();
-	bShowMouseCursor = bCursorWasVisible;
+	bShowMouseCursor = bCursorWasVisible || WeaponInventory->GetEquippedWeapon() != nullptr;
 	SetIgnoreMoveInput(false);
-	SetInputMode(FInputModeGameOnly());
+	if (bShowMouseCursor)
+	{
+		FInputModeGameAndUI InputMode;
+		InputMode.SetHideCursorDuringCapture(false);
+		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		SetInputMode(InputMode);
+	}
+	else
+	{
+		SetInputMode(FInputModeGameOnly());
+	}
 }
 
 void AFarmPlayerController::PurchaseOrEquipWeapon(UFarmWeaponDefinition& Weapon)
@@ -222,6 +245,53 @@ void AFarmPlayerController::PurchaseOrEquipWeapon(UFarmWeaponDefinition& Weapon)
 	}
 	WeaponShop->Refresh(Remaining, *WeaponInventory);
 	UpdateHeldWeapon();
+}
+
+void AFarmPlayerController::AttackWithWeapon()
+{
+	APawn* ControlledPawn = GetPawn();
+	const UFarmWeaponDefinition* Weapon = WeaponInventory->GetEquippedWeapon();
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (!ControlledPawn || !Weapon || !Weapon->ProjectileMesh || WeaponShop || Interaction->GetHeldTarget() || Now < NextAllowedAttack)
+	{
+		return;
+	}
+
+	FVector Direction = ControlledPawn->GetActorForwardVector().GetSafeNormal2D();
+	FVector RayOrigin;
+	FVector RayDirection;
+	if (DeprojectMousePositionToWorld(RayOrigin, RayDirection) && RayDirection.Z < -UE_KINDA_SMALL_NUMBER)
+	{
+		const UCapsuleComponent* Capsule = ControlledPawn->FindComponentByClass<UCapsuleComponent>();
+		const float GroundZ = ControlledPawn->GetActorLocation().Z - (Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 0.0f);
+		const double Distance = (GroundZ - RayOrigin.Z) / RayDirection.Z;
+		FVector AimPoint = RayOrigin + RayDirection * Distance;
+		FHitResult CursorHit;
+		const FCollisionQueryParams Params(SCENE_QUERY_STAT(FarmAim), false, ControlledPawn);
+		GetWorld()->SweepSingleByObjectType(CursorHit, RayOrigin, RayOrigin + RayDirection * 6000.0, FQuat::Identity,
+			FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(14.0f), Params);
+		if (const AFarmSweetPotatoZombie* Enemy = Cast<AFarmSweetPotatoZombie>(CursorHit.GetActor()))
+		{
+			AimPoint = Enemy->GetActorLocation();
+		}
+		const FVector TowardMouse = AimPoint - ControlledPawn->GetActorLocation();
+		if (Distance > 0.0 && TowardMouse.SizeSquared2D() > FMath::Square(24.0f))
+		{
+			Direction = TowardMouse.GetSafeNormal2D();
+		}
+	}
+
+	ControlledPawn->SetActorRotation(Direction.Rotation());
+	const FVector Start = ControlledPawn->GetActorLocation() + Direction * 42.0f + FVector(0, 0, 8);
+	FActorSpawnParameters Spawn;
+	Spawn.Owner = ControlledPawn;
+	Spawn.Instigator = ControlledPawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AFarmPotatoProjectile* Shot = GetWorld()->SpawnActor<AFarmPotatoProjectile>(Start, Direction.Rotation(), Spawn))
+	{
+		Shot->Launch(*Weapon, Direction);
+		NextAllowedAttack = Now + Weapon->AttackInterval;
+	}
 }
 
 void AFarmPlayerController::ClearHeldWeapon()

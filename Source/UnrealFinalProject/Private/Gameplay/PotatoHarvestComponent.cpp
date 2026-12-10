@@ -52,6 +52,16 @@ void UPotatoHarvestComponent::BeginPlay()
 		Visual->RegisterComponent();
 		StageVisuals.Add(Visual);
 	}
+	if (RuinedSoilMesh)
+	{
+		RuinedSoil = NewObject<UInstancedStaticMeshComponent>(Owner, NAME_None, RF_Transient);
+		RuinedSoil->SetupAttachment(Layout);
+		RuinedSoil->SetMobility(EComponentMobility::Movable);
+		RuinedSoil->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		RuinedSoil->SetCanEverAffectNavigation(false);
+		RuinedSoil->SetStaticMesh(RuinedSoilMesh);
+		RuinedSoil->RegisterComponent();
+	}
 
 	Plants.Reserve(PlantTransforms.Num());
 	for (const FTransform& Transform : PlantTransforms)
@@ -149,6 +159,52 @@ bool UPotatoHarvestComponent::TryHarvest(UPotatoPlantTarget& Target, APlayerCont
 	++GrowingPlants;
 	EnsureGrowthTimer();
 	Wallet->StoreHarvest(FMath::RandRange(1, 3), Target.GetComponentLocation());
+	return true;
+}
+
+UPotatoPlantTarget* UPotatoHarvestComponent::FindClosestPlant(const FVector& Position) const
+{
+	UPotatoPlantTarget* Closest = nullptr;
+	double ClosestDistance = TNumericLimits<double>::Max();
+	for (UPotatoPlantTarget* Plant : Plants)
+	{
+		const double Candidate = FVector::DistSquared2D(Position, Plant->GetComponentLocation());
+		if (Candidate < ClosestDistance)
+		{
+			ClosestDistance = Candidate;
+			Closest = Plant;
+		}
+	}
+	return Closest;
+}
+
+bool UPotatoHarvestComponent::DamagePlant(UPotatoPlantTarget& Target)
+{
+	const int32 Index = Plants.IndexOfByKey(&Target);
+	if (Index == INDEX_NONE)
+	{
+		return false;
+	}
+	UInstancedStaticMeshComponent& Visual = *StageVisuals[Target.StageIndex];
+	if (!Visual.IsValidId(Target.VisualId))
+	{
+		return false;
+	}
+	if (--Target.HitsUntilRuined > 0)
+	{
+		return true;
+	}
+	if (RuinedSoil)
+	{
+		RuinedSoil->AddInstanceById(Target.CropTransform, false);
+	}
+	Visual.RemoveInstanceById(Target.VisualId);
+	if (Target.StageIndex < StageCount - 1 && --GrowingPlants == 0)
+	{
+		GetWorld()->GetTimerManager().ClearTimer(GrowthTimer);
+	}
+	Plants.RemoveAtSwap(Index, EAllowShrinking::No);
+	Target.DestroyComponent();
 	return true;
 }
 

@@ -17,6 +17,8 @@ class UPotatoHarvestComponent : public UActorComponent
 
 public:
 	bool TryHarvest(UPotatoPlantTarget& Target, APlayerController& Player);
+	UPotatoPlantTarget* FindClosestPlant(const FVector& Position) const;
+	bool DamagePlant(UPotatoPlantTarget& Target);
 
 protected:
 	virtual void BeginPlay() override;
@@ -31,6 +33,9 @@ private:
 	UPROPERTY(EditAnywhere, Category = "Growth", meta = (Tooltip = "싹이 나오기 전부터 수확 가능 상태까지 순서대로 배치한 메시"))
 	TArray<TObjectPtr<UStaticMesh>> StageMeshes;
 
+	UPROPERTY(EditAnywhere, Category = "Growth", meta = (Tooltip = "고구마 좀비가 망가뜨린 자리에 남는 흙 메시"))
+	TObjectPtr<UStaticMesh> RuinedSoilMesh;
+
 	UPROPERTY(EditAnywhere, Category = "Growth", meta = (Units = "s", ClampMin = "0.1", Tooltip = "포기마다 성장 확률을 판정하는 간격"))
 	float GrowthInterval = 2.0f;
 
@@ -42,6 +47,9 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UPotatoPlantTarget>> Plants;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInstancedStaticMeshComponent> RuinedSoil;
 
 	FTimerHandle GrowthTimer;
 	int32 GrowingPlants = 0;
@@ -66,4 +74,5 @@ private:
 	FPrimitiveInstanceId VisualId;
 	double NextGrowthRollAt = 0.0;
 	int32 StageIndex = 0;
+	int32 HitsUntilRuined = 2;
 };

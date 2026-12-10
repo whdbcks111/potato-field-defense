@@ -5,6 +5,7 @@ UE 5.8용 감자밭 디펜스 프로토타입입니다. [UnrealFinalProject.upro
 - [개발 지침](AGENTS.md)
 - [감자밭을 지켜라 기획 초안](docs/potato-field-defense.md)
 - [감자밭 플레이 공간과 캐릭터](docs/farm-play-space.md)
+- [가판대 무기와 고구마 좀비 방어](docs/farm-defense.md)
 - [개발과 검증](docs/development.md)
 - [프로젝트 스킬](.agents/skills)
 
