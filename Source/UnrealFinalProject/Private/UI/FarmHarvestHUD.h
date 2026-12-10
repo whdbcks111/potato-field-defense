@@ -1,0 +1,83 @@
+#pragma once
+
+#include "Blueprint/UserWidget.h"
+#include "FarmHarvestHUD.generated.h"
+
+class UCanvasPanel;
+class UImage;
+class UTextBlock;
+class UFarmInteractableComponent;
+class USoundBase;
+class USizeBox;
+
+UCLASS(Abstract)
+class UFarmHarvestHUD : public UUserWidget
+{
+	GENERATED_BODY()
+
+public:
+	void SetInitialCount(int32 Count);
+	void ShowInteraction(const UFarmInteractableComponent* Target, float Progress);
+	void PlayHarvest(int32 Amount, int32 Total, const FVector& Position);
+
+protected:
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry,
+		const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId,
+		const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+	virtual void NativeDestruct() override;
+
+private:
+	struct FPotatoFlight
+	{
+		TWeakObjectPtr<UImage> Icon;
+		FVector Origin;
+		FVector Drift;
+		FVector2D ScreenStart;
+		float Delay = 0.0f;
+		float Age = 0.0f;
+		int32 Order = 0;
+		bool bStartedFlight = false;
+	};
+
+	void UpdateCounter(int32 Count);
+	void TickFlights(float DeltaTime);
+	FVector2D GetCounterDestination() const;
+	bool Project(const FVector& WorldPosition, FVector2D& OutPosition) const;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UCanvasPanel> FlightLayer;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UImage> PotatoIcon;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> PotatoCountText;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UWidget> InteractionPrompt;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> InteractionText;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<USizeBox> HoldRing;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Harvest")
+	TObjectPtr<USoundBase> CountChime;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Harvest|Hold Ring", meta = (Tooltip = "누르기 전에도 보이는 진행 링의 색"))
+	FLinearColor HoldTrackColor = FLinearColor::FromSRGBColor(FColor(171, 190, 146));
+
+	UPROPERTY(EditDefaultsOnly, Category = "Harvest|Hold Ring", meta = (Tooltip = "버튼을 누른 시간만큼 차오르는 호의 색"))
+	FLinearColor HoldFillColor = FLinearColor::FromSRGBColor(FColor(80, 113, 58));
+
+	TArray<FPotatoFlight> Flights;
+	TWeakObjectPtr<const UFarmInteractableComponent> DisplayedTarget;
+	int32 VisibleCount = 0;
+	int32 ReceivedTotal = 0;
+	float PulseTime = 0.0f;
+	float CounterWobblePhase = 0.0f;
+	float HoldProgress = 0.0f;
+	bool bPromptVisible = false;
+};

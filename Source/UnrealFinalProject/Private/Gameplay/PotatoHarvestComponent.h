@@ -1,0 +1,65 @@
+#pragma once
+
+#include "Components/ActorComponent.h"
+#include "InstanceDataTypes.h"
+#include "Interaction/FarmInteractableComponent.h"
+#include "TimerManager.h"
+#include "PotatoHarvestComponent.generated.h"
+
+class UInstancedStaticMeshComponent;
+class UStaticMesh;
+class UPotatoPlantTarget;
+
+UCLASS(ClassGroup = (Farm), meta = (BlueprintSpawnableComponent))
+class UPotatoHarvestComponent : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	bool TryHarvest(UPotatoPlantTarget& Target, APlayerController& Player);
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+private:
+	void RollGrowth();
+
+	UPROPERTY(EditAnywhere, Category = "Growth", meta = (Tooltip = "싹이 나오기 전부터 수확 가능 상태까지 순서대로 배치한 메시"))
+	TArray<TObjectPtr<UStaticMesh>> StageMeshes;
+
+	UPROPERTY(EditAnywhere, Category = "Growth", meta = (Units = "s", ClampMin = "0.1", Tooltip = "포기마다 성장 확률을 판정하는 간격"))
+	float GrowthInterval = 2.0f;
+
+	UPROPERTY(EditAnywhere, Category = "Growth", meta = (ClampMin = "0.0", ClampMax = "1.0", Tooltip = "판정 한 번에 각 포기가 한 단계 자랄 확률"))
+	float GrowthChance = .5f;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> StageVisuals;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UPotatoPlantTarget>> Plants;
+
+	FTimerHandle GrowthTimer;
+	int32 GrowingPlants = 0;
+};
+
+UCLASS(NotBlueprintable)
+class UPotatoPlantTarget : public UFarmInteractableComponent
+{
+	GENERATED_BODY()
+
+public:
+	void Initialize(UPotatoHarvestComponent& FromPlot) { Plot = &FromPlot; }
+	virtual FText GetInteractionText() const override;
+	virtual bool IsAvailable() const override;
+	virtual bool TryInteract(APlayerController& Player) override;
+
+private:
+	friend class UPotatoHarvestComponent;
+
+	TWeakObjectPtr<UPotatoHarvestComponent> Plot;
+	FTransform CropTransform;
+	FPrimitiveInstanceId VisualId;
+	int32 StageIndex = 0;
+};

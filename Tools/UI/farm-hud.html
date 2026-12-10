@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>감자밭 수확 HUD 스프라이트</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px; color: #344630; background: #f9f6e9; font: 16px system-ui, sans-serif; }
+  h1 { font-size: 22px; }
+  .preview { position: relative; min-height: 280px; max-width: 730px; margin-block: 18px; border-radius: 18px;
+    background: linear-gradient(150deg, #8ea66e, #718e58 64%, #a49463); }
+  .counter, .prompt { position: absolute; display: flex; align-items: center; background-size: 100% 100%;
+    filter: drop-shadow(0 2px 2px #34463054); font-weight: 800; }
+  .counter { top: 18px; left: 18px; height: 60px; padding: 0 24px 0 12px; gap: 9px; font-size: 29px; }
+  .prompt { height: 50px; bottom: 34px; left: 50%; transform: translateX(-50%); padding: 0 16px; gap: 9px; font-size: 21px; white-space: nowrap; }
+  .badge-icon, .mouse { position: relative; display: grid; place-items: center; }
+  .badge-icon { width: 49px; height: 49px; }
+  .badge-icon img { position: absolute; width: 100%; }
+  .mouse { width: 32px; height: 33px; background-size: 100% 100%; }
+  .mouse img { width: 25px; }
+  .ring { width: 24px; height: 24px; border-radius: 50%; border: 3px solid #50713a; border-left-color: #abbe92; }
+  .downloads { display: flex; flex-wrap: wrap; gap: 8px; }
+  a { color: inherit; padding: 7px 11px; border: 1px solid #abbe92; border-radius: 7px; text-decoration: none; }
+</style>
+</head>
+<body>
+<h1>감자밭 수확 HUD 스프라이트</h1>
+<div class="preview">
+  <div class="counter"><span class="badge-icon"><img alt=""><img alt="감자"></span>3</div>
+  <div class="prompt"><span class="ring" aria-hidden="true"></span><span class="mouse"><img alt="왼쪽 마우스 버튼"></span>감자 캐기</div>
+</div>
+<div class="downloads" aria-label="PNG 다운로드"></div>
+<script>
+  function draw(width, height, painter) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    painter(canvas.getContext('2d'));
+    return canvas.toDataURL('image/png');
+  }
+
+  function roundRect(ctx, x, y, w, h, r, fill, line = null, width = 1) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (line) {
+      ctx.strokeStyle = line;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+  }
+
+  function fillGradient(ctx, top, bottom, height) {
+    const gradient = ctx.createLinearGradient(0, 0, 0, height);
+    gradient.addColorStop(0, top);
+    gradient.addColorStop(1, bottom);
+    return gradient;
+  }
+
+  function capsule(top, bottom, rim) {
+    return draw(256, 112, ctx => {
+      roundRect(ctx, 2, 2, 252, 108, 52, rim, '#d9d4aa', 2);
+      roundRect(ctx, 7, 7, 242, 98, 47, fillGradient(ctx, top, bottom, 112));
+    });
+  }
+
+  const sprites = new Map([
+    ['T_FarmCounterFrame', capsule('#fbefbf', '#f4e2a5', '#fff8da')],
+    ['T_FarmPromptFrame', capsule('#e9f2d3', '#d5e5b7', '#f8f7da')],
+    ['T_FarmMouseFrame', draw(72, 72, ctx => {
+      roundRect(ctx, 2, 2, 68, 68, 18, fillGradient(ctx, '#fff9de', '#fff0c3', 72), '#efe4ba', 2);
+    })],
+    ['T_MouseClick', draw(128, 128, ctx => {
+      const ink = '#344630';
+      roundRect(ctx, 26, 9, 76, 110, 36, '#fff8da', ink, 7);
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(29, 12, 70, 104, 32);
+      ctx.clip();
+      ctx.fillStyle = '#a9c77f';
+      ctx.fillRect(25, 8, 40, 50);
+      ctx.restore();
+      ctx.beginPath();
+      ctx.moveTo(26, 56);
+      ctx.lineTo(102, 56);
+      ctx.moveTo(64, 10);
+      ctx.lineTo(64, 56);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 5;
+      ctx.stroke();
+    })],
+    ['T_FarmPotatoPatch', draw(128, 128, ctx => {
+      ctx.beginPath();
+      ctx.ellipse(64, 94, 54, 21, 0, 0, 2 * Math.PI);
+      ctx.fillStyle = fillGradient(ctx, '#a8bc78', '#91aa64', 128);
+      ctx.fill();
+    })],
+    ['T_PotatoIcon', draw(128, 128, ctx => {
+      const silhouette = new Path2D('M 25 76 C 24 59 30 47 40 35 C 51 23 67 20 83 24 C 99 27 107 38 108 53 C 110 70 100 84 85 92 C 68 101 48 98 35 92 C 28 88 25 83 25 76 Z');
+      ctx.fillStyle = fillGradient(ctx, '#ffe19a', '#c68a3e', 105);
+      ctx.fill(silhouette);
+      ctx.strokeStyle = '#81542d';
+      ctx.lineWidth = 3;
+      ctx.stroke(silhouette);
+      ctx.save();
+      ctx.clip(silhouette);
+      ctx.beginPath();
+      ctx.moveTo(23, 72);
+      ctx.bezierCurveTo(40, 92, 83, 95, 110, 64);
+      ctx.lineTo(113, 108);
+      ctx.lineTo(22, 108);
+      ctx.closePath();
+      ctx.fillStyle = '#c17f37';
+      ctx.fill();
+      ctx.restore();
+      ctx.beginPath();
+      ctx.moveTo(37, 55);
+      ctx.quadraticCurveTo(50, 33, 72, 31);
+      ctx.strokeStyle = '#fff0b5';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      for (const [x, y, rx, ry] of [[47, 62, 3.6, 4.4], [82, 40, 4, 2.9], [79, 76, 3, 2.4]]) {
+        ctx.beginPath();
+        ctx.ellipse(x, y, rx, ry, 0.24, 0, 2 * Math.PI);
+        ctx.fillStyle = '#9a612b';
+        ctx.fill();
+      }
+    })]
+  ]);
+
+  document.querySelector('.counter').style.backgroundImage = 'url(' + sprites.get('T_FarmCounterFrame') + ')';
+  document.querySelector('.prompt').style.backgroundImage = 'url(' + sprites.get('T_FarmPromptFrame') + ')';
+  document.querySelector('.mouse').style.backgroundImage = 'url(' + sprites.get('T_FarmMouseFrame') + ')';
+  document.querySelector('.mouse img').src = sprites.get('T_MouseClick');
+  const [patch, potato] = document.querySelectorAll('.badge-icon img');
+  patch.src = sprites.get('T_FarmPotatoPatch');
+  potato.src = sprites.get('T_PotatoIcon');
+
+  for (const [name, png] of sprites) {
+    const link = document.createElement('a');
+    link.href = png;
+    link.download = name + '.png';
+    link.textContent = name;
+    document.querySelector('.downloads').append(link);
+  }
+</script>
+</body>
+</html>

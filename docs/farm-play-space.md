@@ -14,7 +14,7 @@
 
 ## 감자 성장
 
-밭 4곳에서 각각 감자 12포기가 자랍니다. **Play**를 누르면 1단계부터 시작해 3초마다 한 단계씩 자라며, 27초 뒤 10단계에 도달합니다. 10단계에서는 땅 위로 감자가 살짝 보여요.
+밭 4곳에서 각각 감자 12포기가 자랍니다. **Play**를 누르면 모든 포기가 1단계에서 시작합니다. 2초마다 각 포기가 50% 확률로 한 단계씩 자라서, 옆에 심어도 다 익는 시간이 서로 다릅니다. 10단계에서는 감자가 흙 밖으로 조금 보이고 수확할 수 있습니다.
 
 | 단계 | 화면에서 보이는 변화 |
 | --- | --- |
@@ -23,7 +23,19 @@
 | 6–8 | 꽃봉오리에서 연보라색 꽃이 피고 꽃송이가 늘어납니다. |
 | 9–10 | 잎이 노랗게 변하고 감자가 흙 밖으로 조금 보입니다. |
 
-`BP_PotatoGrowth`의 **Stage Seconds**에서 밭마다 한 단계에 걸리는 시간을 바꿀 수 있습니다. 성장 모습은 `Content/Environment/Farm/Crops`의 `SM_PotatoGrowth_01`부터 `SM_PotatoGrowth_10`까지 순서대로 사용합니다.
+`BP_PotatoGrowth`의 **Harvest** 컴포넌트에서 **Growth Interval**과 **Growth Chance**를 조절합니다. 성장 모습은 `Content/Environment/Farm/Crops`의 `SM_PotatoGrowth_01`부터 `SM_PotatoGrowth_10`까지 순서대로 사용합니다.
+
+## 감자 캐기와 보유량
+
+10단계 감자에 다가가면 화면 중앙 아래에 왼쪽 버튼이 강조된 마우스 아이콘과 **감자 캐기** 안내가 뜹니다. 왼쪽 마우스 버튼을 2초 동안 누르는 동안 농부는 호미를 들고 땅을 팝니다. 수확을 마치면 한 포기가 사라지고 감자가 1~3알 나옵니다. 도중에 버튼을 떼거나 범위를 벗어나면 캐는 동작이 끝나고 원형 진행 표시가 초기화됩니다.
+
+감자 아이콘은 수확한 자리에서 튀어나와 왼쪽 위 HUD로 차례대로 날아갑니다. 한 알이 도착할 때마다 보유량 표시가 1씩 오르고 숫자가 짧게 흔들립니다. 숫자에는 한국교육학술정보원의 학교안심 둥근미소 Bold를 사용합니다. [눈누 폰트 정보](https://noonnu.cc/font_page/1479) · [SIL Open Font License](licenses/SchoolRoundedSmile-OFL.txt)
+
+HUD는 ImageGen 시안을 바탕으로 버터색 보유량 배지와 어린잎색 수확 안내로 구성했습니다. 배지와 아이콘을 브라우저에서 투명 PNG로 렌더링했습니다. 배치와 진행 링은 `Content/UI/Farm/WBP_FarmHarvestHUD`에서 편집합니다. [HUD 시안](hud/hud-concept-v2.png) · [수확 HUD 웹 원본](../Tools/UI/farm-hud.html)
+
+상호작용은 Unity 원본의 `InteractionManager`에서 가까운 가용 대상의 선택과 홀드 취소 규칙을 참고했습니다. `WorldItem`의 보상 튀어나오기 연출은 월드에서 시작해 HUD 도착으로 이어지도록 적용했습니다. `UPotatoHarvestComponent`가 한 포기당 한 번만 수확을 승인하고, `UPotatoWalletComponent::GetPotatoCount`가 실제 보유량을 제공합니다. HUD는 감자가 도착하는 순서에 맞춰 숫자를 갱신합니다.
+
+UE 5.8.4의 `L_Farm` PIE에서 첫 성장 판정 뒤 48포기가 1단계와 2단계로 나뉘는 것을 확인했습니다. 버튼을 일찍 떼거나 범위를 벗어나면 수확이 취소됐습니다. 1알, 2알, 3알을 수확한 경우에 한 포기만 사라지고, 도착한 감자 수에 맞춰 숫자가 올랐습니다. 수확 도중 호미로 화면이 가려지던 문제는 본의 스케일을 상속하지 않도록 수정하고, 수확 중 화면을 다시 촬영해 확인했습니다.
 
 ## 툰 그림자와 외곽선
 
@@ -41,4 +53,4 @@ Content Browser의 `Content/Rendering/Toon/MI_PP_FarmToon`에서 **Shadow Tint**
 
 농부와 색상 텍스처는 승인한 ImageGen 시안을 사용해 Meshy Image to 3D API로 생성했습니다. 농부는 UE5 Mannequin 템플릿으로 리깅한 뒤 전용 스켈레톤으로 가져왔습니다. 걷기는 리깅에 포함된 클립이고 대기는 Meshy 라이브러리의 `Idle_02`입니다. 울타리와 밭은 프로젝트에서 제작한 메시와 색상 팔레트를 사용합니다. [Meshy 이용약관](https://www.meshy.ai/terms-of-use)
 
-UE 5.8.4에서 농부와 성장 Blueprint를 컴파일했습니다. `L_Farm`의 PIE에서 농부의 걷기와 대기 전환, 울타리 충돌, 감자 48포기의 10단계 전환과 최종 상태 유지를 확인했습니다.
+UE 5.8.4에서 농부와 성장 Blueprint를 컴파일했습니다. `L_Farm`의 PIE에서 농부의 걷기와 대기 전환, 울타리 충돌도 확인했습니다.

@@ -3,7 +3,13 @@
   "EngineAssociation": "{DBC5288C-40C2-72B6-B8F7-B48F332FA094}",
   "Category": "",
   "Description": "",
-  "Modules": [],
+  "Modules": [
+    {
+      "Name": "UnrealFinalProject",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ],
   "Plugins": [
     {
       "Name": "AndroidFileServer",
