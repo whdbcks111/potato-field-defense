@@ -109,6 +109,11 @@ void UFarmInteractionComponent::BeginHold(APlayerController& Player)
 	FindTarget(*Pawn);
 	if (FocusedTarget.IsValid())
 	{
+		if (FocusedTarget->GetHoldDuration() <= 0.0f)
+		{
+			FocusedTarget->TryInteract(Player);
+			return;
+		}
 		HeldTarget = FocusedTarget;
 		HoldStartedAt = GetWorld()->GetTimeSeconds();
 	}

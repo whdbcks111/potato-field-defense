@@ -15,6 +15,7 @@ public:
 	int32 GetPotatoCount() const { return PotatoCount; }
 
 	void StoreHarvest(int32 Amount, const FVector& Position);
+	bool TrySpend(int32 Amount);
 	FPotatoesHarvested OnPotatoesHarvested;
 
 private:

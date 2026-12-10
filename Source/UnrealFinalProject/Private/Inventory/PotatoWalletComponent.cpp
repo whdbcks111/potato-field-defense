@@ -11,3 +11,14 @@ void UPotatoWalletComponent::StoreHarvest(int32 Amount, const FVector& Position)
 	PotatoCount += Granted;
 	OnPotatoesHarvested.Broadcast(Granted, PotatoCount, Position);
 }
+
+bool UPotatoWalletComponent::TrySpend(int32 Amount)
+{
+	if (Amount <= 0 || Amount > PotatoCount)
+	{
+		return false;
+	}
+
+	PotatoCount -= Amount;
+	return true;
+}

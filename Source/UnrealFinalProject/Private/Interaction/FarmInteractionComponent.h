@@ -20,10 +20,10 @@ public:
 	const UFarmInteractableComponent* GetFocusedTarget() const { return FocusedTarget.Get(); }
 	const UFarmInteractableComponent* GetHeldTarget() const { return HeldTarget.Get(); }
 	float GetHoldProgress() const;
+	bool CanInteract(const APawn& Pawn, const UFarmInteractableComponent& Target) const;
 
 private:
 	void FindTarget(const APawn& Pawn);
-	bool CanInteract(const APawn& Pawn, const UFarmInteractableComponent& Target) const;
 
 	TWeakObjectPtr<UFarmInteractableComponent> FocusedTarget;
 	TWeakObjectPtr<UFarmInteractableComponent> HeldTarget;

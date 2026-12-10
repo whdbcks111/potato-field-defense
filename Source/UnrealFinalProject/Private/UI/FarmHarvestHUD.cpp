@@ -75,9 +75,17 @@ void UFarmHarvestHUD::ShowInteraction(const UFarmInteractableComponent* Target, 
 	{
 		DisplayedTarget = Target;
 		InteractionText->SetText(Target->GetInteractionText());
+		HoldRing->SetVisibility(Target->GetHoldDuration() > 0.0f
+			? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	}
 
 	HoldProgress = Progress;
+}
+
+void UFarmHarvestHUD::ShowPotatoSpend(int32 Amount, int32 Total)
+{
+	ReceivedTotal = Total;
+	UpdateCounter(FMath::Clamp(VisibleCount - Amount, 0, Total));
 }
 
 void UFarmHarvestHUD::PlayHarvest(int32 Amount, int32 Total, const FVector& Position)
@@ -208,7 +216,7 @@ int32 UFarmHarvestHUD::NativePaint(const FPaintArgs& Args, const FGeometry& Allo
 {
 	const int32 LastLayer = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements,
 		LayerId, InWidgetStyle, bParentEnabled);
-	if (!bPromptVisible)
+	if (!bPromptVisible || HoldRing->GetVisibility() == ESlateVisibility::Collapsed)
 	{
 		return LastLayer;
 	}

@@ -19,6 +19,7 @@ public:
 	void SetInitialCount(int32 Count);
 	void ShowInteraction(const UFarmInteractableComponent* Target, float Progress);
 	void PlayHarvest(int32 Amount, int32 Total, const FVector& Position);
+	void ShowPotatoSpend(int32 Amount, int32 Total);
 
 protected:
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
