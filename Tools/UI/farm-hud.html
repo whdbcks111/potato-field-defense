@@ -101,9 +101,6 @@
       const silhouette = new Path2D('M 25 76 C 24 59 30 47 40 35 C 51 23 67 20 83 24 C 99 27 107 38 108 53 C 110 70 100 84 85 92 C 68 101 48 98 35 92 C 28 88 25 83 25 76 Z');
       ctx.fillStyle = fillGradient(ctx, '#ffe19a', '#c68a3e', 105);
       ctx.fill(silhouette);
-      ctx.strokeStyle = '#81542d';
-      ctx.lineWidth = 3;
-      ctx.stroke(silhouette);
       ctx.save();
       ctx.clip(silhouette);
       ctx.beginPath();
@@ -115,6 +112,9 @@
       ctx.fillStyle = '#c17f37';
       ctx.fill();
       ctx.restore();
+      ctx.strokeStyle = '#81542d';
+      ctx.lineWidth = 6;
+      ctx.stroke(silhouette);
       ctx.beginPath();
       ctx.moveTo(37, 55);
       ctx.quadraticCurveTo(50, 33, 72, 31);

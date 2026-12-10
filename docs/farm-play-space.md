@@ -29,19 +29,21 @@
 
 10단계 감자에 다가가면 화면 중앙 아래에 왼쪽 버튼이 강조된 마우스 아이콘과 **감자 캐기** 안내가 뜹니다. 왼쪽 마우스 버튼을 2초 동안 누르는 동안 농부는 호미를 들고 땅을 팝니다. 수확을 마치면 한 포기가 사라지고 감자가 1~3알 나옵니다. 도중에 버튼을 떼거나 범위를 벗어나면 캐는 동작이 끝나고 원형 진행 표시가 초기화됩니다.
 
-감자 아이콘은 수확한 자리에서 튀어나와 왼쪽 위 HUD로 차례대로 날아갑니다. 한 알이 도착할 때마다 보유량 표시가 1씩 오르고 숫자가 짧게 흔들립니다. 숫자에는 한국교육학술정보원의 학교안심 둥근미소 Bold를 사용합니다. [눈누 폰트 정보](https://noonnu.cc/font_page/1479) · [SIL Open Font License](licenses/SchoolRoundedSmile-OFL.txt)
+감자 아이콘은 수확한 자리에서 튀어나와 왼쪽 위 HUD로 차례대로 날아갑니다. 이동을 시작하면 한 번 커지고, HUD에 가까워지며 다시 작아집니다. 한 알이 도착할 때마다 보유량 표시가 1씩 오르고 숫자가 짧게 흔들립니다. 숫자에는 한국교육학술정보원의 학교안심 둥근미소 Bold를 사용합니다. [눈누 폰트 정보](https://noonnu.cc/font_page/1479) · [SIL Open Font License](licenses/SchoolRoundedSmile-OFL.txt)
 
 HUD는 ImageGen 시안을 바탕으로 버터색 보유량 배지와 어린잎색 수확 안내로 구성했습니다. 배지와 아이콘을 브라우저에서 투명 PNG로 렌더링했습니다. 배치와 진행 링은 `Content/UI/Farm/WBP_FarmHarvestHUD`에서 편집합니다. [HUD 시안](hud/hud-concept-v2.png) · [수확 HUD 웹 원본](../Tools/UI/farm-hud.html)
 
 상호작용은 Unity 원본의 `InteractionManager`에서 가까운 가용 대상의 선택과 홀드 취소 규칙을 참고했습니다. `WorldItem`의 보상 튀어나오기 연출은 월드에서 시작해 HUD 도착으로 이어지도록 적용했습니다. `UPotatoHarvestComponent`가 한 포기당 한 번만 수확을 승인하고, `UPotatoWalletComponent::GetPotatoCount`가 실제 보유량을 제공합니다. HUD는 감자가 도착하는 순서에 맞춰 숫자를 갱신합니다.
 
-UE 5.8.4의 `L_Farm` PIE에서 첫 성장 판정 뒤 48포기가 1단계와 2단계로 나뉘는 것을 확인했습니다. 버튼을 일찍 떼거나 범위를 벗어나면 수확이 취소됐습니다. 1알, 2알, 3알을 수확한 경우에 한 포기만 사라지고, 도착한 감자 수에 맞춰 숫자가 올랐습니다. 수확 도중 호미로 화면이 가려지던 문제는 본의 스케일을 상속하지 않도록 수정하고, 수확 중 화면을 다시 촬영해 확인했습니다.
+UE 5.8.4의 `L_Farm` PIE에서 첫 성장 판정 뒤 48포기가 1단계와 2단계로 나뉘는 것을 확인했습니다. 버튼을 일찍 떼거나 범위를 벗어나면 수확이 취소됐습니다. 1알, 2알, 3알을 수확해 한 포기만 사라지고, 각 아이콘이 커졌다가 작아지며 도착한 순서대로 숫자가 오르는 것을 확인했습니다. 수확 도중 호미로 화면이 가려지던 문제는 본의 스케일을 상속하지 않도록 수정하고, 수확 중 화면을 다시 촬영해 확인했습니다.
 
 ## 툰 그림자와 외곽선
 
 `L_Farm`의 **Farm Toon Rendering** 볼륨이 밭과 지형, 가판대, 캐릭터를 포함한 화면에 공통 후처리를 적용합니다. 그림자에서는 원래 표면 색에 선명한 하늘색 `#4AA5FF`를 곱합니다. 그래서 같은 그림자 안에서도 흙길과 잔디의 색이 구분됩니다. 물체의 실루엣과 표면이 꺾이는 부분에는 짙은 남색 외곽선이 생깁니다.
 
-Content Browser의 `Content/Rendering/Toon/MI_PP_FarmToon`에서 **Shadow Tint**와 **Shadow Strength**로 그림자 색과 강도를 바꿉니다. **Outline Tint**와 **Outline Width**로 선의 색과 두께를 바꿉니다. 외곽선 폭 기본값은 1.05픽셀입니다. 다른 맵에서도 같은 스타일을 쓰려면 무한 범위 Post Process Volume에 이 인스턴스를 추가합니다.
+Content Browser의 `Content/Rendering/Toon/MI_PP_FarmToon`에서 **Shadow Tint**와 **Shadow Strength**로 그림자 색과 강도를 바꿉니다. 공용 **Outline Width** 기본값은 1.05픽셀입니다. 싹이 나온 감자 포기에는 스텐실 값 17과 **Potato Outline Width**를 사용해 바깥 윤곽을 약 2.15픽셀로 강조합니다. 다른 맵에서도 같은 스타일을 쓰려면 무한 범위 Post Process Volume에 이 인스턴스를 추가합니다.
+
+**Farm Sun**과 **Farm Skylight**는 실시간 조명을 사용합니다. `M_FarmArtPalette`는 성장 단계의 인스턴스 메시에서 사용할 수 있도록 설정했습니다.
 
 ## 농부 캐릭터
 

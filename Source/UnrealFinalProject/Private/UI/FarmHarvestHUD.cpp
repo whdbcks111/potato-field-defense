@@ -18,6 +18,10 @@ namespace
 	constexpr float FlightDuration = 0.55f;
 	constexpr float FlightStagger = 0.13f;
 	constexpr float CountPulseDuration = 0.24f;
+	constexpr float EjectionEndScale = 1.06f;
+	constexpr float FlightPeakAt = .32f;
+	constexpr float FlightPeakScale = 1.55f;
+	constexpr float ArrivalScale = .55f;
 
 	void PaintArc(FSlateWindowElementList& Elements, int32 Layer, const FGeometry& Geometry,
 		const FVector2D& Center, float Radius, float Fraction, FLinearColor Color)
@@ -152,7 +156,7 @@ void UFarmHarvestHUD::TickFlights(float DeltaTime)
 			{
 				CastChecked<UCanvasPanelSlot>(Icon->Slot)->SetPosition(ScreenPosition);
 			}
-			Icon->SetRenderScale(FVector2D(FMath::Lerp(.65f, 1.06f, Alpha)));
+			Icon->SetRenderScale(FVector2D(FMath::Lerp(.65f, EjectionEndScale, Alpha)));
 			Icon->SetRenderTransformAngle(FMath::Lerp(-24.0f + Flight.Order * 18.0f, 12.0f, Alpha));
 		}
 		else
@@ -171,7 +175,10 @@ void UFarmHarvestHUD::TickFlights(float DeltaTime)
 				+ FVector2D(0, -57.0f * FMath::Sin(UE_PI * Travel));
 			Icon->SetVisibility(ESlateVisibility::HitTestInvisible);
 			CastChecked<UCanvasPanelSlot>(Icon->Slot)->SetPosition(ScreenPosition);
-			Icon->SetRenderScale(FVector2D(FMath::Lerp(1.06f, .73f, Travel)));
+			const float Scale = Alpha < FlightPeakAt
+				? FMath::InterpEaseOut(EjectionEndScale, FlightPeakScale, Alpha / FlightPeakAt, 2.0f)
+				: FMath::InterpEaseInOut(FlightPeakScale, ArrivalScale, (Alpha - FlightPeakAt) / (1.0f - FlightPeakAt), 2.0f);
+			Icon->SetRenderScale(FVector2D(Scale));
 			Icon->SetRenderTransformAngle(FMath::Lerp(12.0f, 0.0f, Travel));
 		}
 		++Index;
