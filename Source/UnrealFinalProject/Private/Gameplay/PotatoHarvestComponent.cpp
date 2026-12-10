@@ -10,6 +10,8 @@
 namespace
 {
 	constexpr int32 StageCount = 10;
+	// M_PP_FarmToon에서 작물의 외곽선에만 사용하는 스텐실 값이다.
+	constexpr int32 PotatoOutlineStencil = 17;
 }
 
 void UPotatoHarvestComponent::BeginPlay()
@@ -45,6 +47,8 @@ void UPotatoHarvestComponent::BeginPlay()
 		Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Visual->SetCanEverAffectNavigation(false);
 		Visual->SetStaticMesh(StageMeshes[Stage]);
+		Visual->SetCustomDepthStencilValue(PotatoOutlineStencil);
+		Visual->SetRenderCustomDepth(true);
 		Visual->RegisterComponent();
 		StageVisuals.Add(Visual);
 	}
