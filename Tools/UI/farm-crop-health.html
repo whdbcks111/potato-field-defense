@@ -9,14 +9,16 @@ body { margin: 32px; color: #344630; background: #f6f3e6; font: 16px system-ui, 
 h1 { font-size: 21px; }
 .swatch { display: flex; align-items: center; gap: 12px; margin: 11px 0; }
 .track { position: relative; width: 88px; height: 14px; background-size: 100% 100%; overflow: hidden; }
-.track::after { position: absolute; inset: 3px; content: ''; border-radius: 6px;
-  background: var(--fill); clip-path: inset(0 var(--missing) 0 0); }
+.track::before, .track::after { position: absolute; inset: 3px; content: ''; border-radius: 6px; }
+.track::before { background: #fff; clip-path: inset(0 var(--trail-missing, var(--missing)) 0 0); }
+.track::after { background: var(--fill); clip-path: inset(0 var(--missing) 0 0); }
 a { display: inline-block; margin: 8px 8px 0 0; padding: 6px 9px; color: inherit; border: 1px solid #abbe92; border-radius: 7px; }
 </style>
 </head>
 <body>
 <h1>감자밭 작물 체력바</h1>
 <div class="swatch"><div class="track" style="--fill:#fff;--missing:0%"></div>공격받기 전</div>
+<div class="swatch"><div class="track" style="--fill:#ec8f8f;--missing:50%;--trail-missing:18%"></div>흰색 잔상이 줄어드는 중</div>
 <div class="swatch"><div class="track" style="--fill:#ec8f8f;--missing:50%"></div>한 번 맞은 뒤</div>
 <div class="downloads" aria-label="PNG 다운로드"></div>
 <script>

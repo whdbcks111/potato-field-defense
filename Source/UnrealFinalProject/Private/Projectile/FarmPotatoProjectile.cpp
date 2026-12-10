@@ -3,6 +3,8 @@
 #include "Character/FarmSweetPotatoZombie.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Effects/FarmCombatEffects.h"
+#include "Effects/FarmImpactBurst.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "GameFramework/DamageType.h"
@@ -39,6 +41,8 @@ void AFarmPotatoProjectile::Launch(const UFarmWeaponDefinition& Weapon, const FV
 {
 	Damage = Weapon.Damage;
 	SplashRadius = Weapon.SplashRadius;
+	CombatEffects = Weapon.CombatEffects;
+	TravelDirection = Direction;
 	Collision->IgnoreActorWhenMoving(GetOwner(), true);
 	Collision->SetSphereRadius(6.0f * Weapon.ProjectileScale);
 	Visual->SetStaticMesh(Weapon.ProjectileMesh);
@@ -52,9 +56,10 @@ void AFarmPotatoProjectile::Launch(const UFarmWeaponDefinition& Weapon, const FV
 void AFarmPotatoProjectile::Impact(const FHitResult& Hit)
 {
 	TSet<AFarmSweetPotatoZombie*> Targets;
-	if (auto* Enemy = Cast<AFarmSweetPotatoZombie>(Hit.GetActor()))
+	AFarmSweetPotatoZombie* DirectHit = Cast<AFarmSweetPotatoZombie>(Hit.GetActor());
+	if (DirectHit)
 	{
-		Targets.Add(Enemy);
+		Targets.Add(DirectHit);
 	}
 	if (SplashRadius > 0.0f)
 	{
@@ -72,7 +77,11 @@ void AFarmPotatoProjectile::Impact(const FHitResult& Hit)
 	}
 	for (AFarmSweetPotatoZombie* Enemy : Targets)
 	{
-		UGameplayStatics::ApplyDamage(Enemy, Damage, GetInstigatorController(), this, UDamageType::StaticClass());
+		const FVector RadialDirection = (Enemy->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+		const FVector Direction = Enemy == DirectHit || RadialDirection.IsNearlyZero() ? TravelDirection : RadialDirection;
+		UGameplayStatics::ApplyPointDamage(Enemy, Damage, Direction, Hit, GetInstigatorController(), this, UDamageType::StaticClass());
 	}
+	const EFarmImpactKind Burst = SplashRadius > 0.0f ? EFarmImpactKind::Cannon : EFarmImpactKind::Slingshot;
+	AFarmImpactBurst::Spawn(*GetWorld(), CombatEffects, Burst, Hit.ImpactPoint);
 	Destroy();
 }

@@ -2,7 +2,10 @@
 
 #include "Character/FarmPlayerController.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/WidgetComponent.h"
+#include "Effects/FarmCombatEffects.h"
+#include "Effects/FarmImpactBurst.h"
 #include "Engine/World.h"
 #include "Inventory/PotatoWalletComponent.h"
 #include "UI/FarmCropHealthBar.h"
@@ -16,6 +19,8 @@ namespace
 	constexpr int32 PotatoOutlineStencil = 17;
 	constexpr float HealthBarDuration = 2.1f;
 	constexpr float HealthBarHeight = 74.0f;
+	constexpr float DestroyedHealthBarDuration = .55f;
+	constexpr float CropBreakVisualDuration = .29f;
 }
 
 void UPotatoHarvestComponent::BeginPlay()
@@ -129,7 +134,8 @@ bool UPotatoHarvestComponent::SetPlantStage(UPotatoPlantTarget& Plant, int32 New
 		return false;
 	}
 
-	const FPrimitiveInstanceId NewId = StageVisuals[NewStageIndex]->AddInstanceById(Plant.CropTransform, false);
+	UInstancedStaticMeshComponent* NextVisual = StageVisuals[NewStageIndex];
+	const FPrimitiveInstanceId NewId = NextVisual->AddInstanceById(Plant.GetInstanceTransform(), false);
 	if (!NewId.IsValid())
 	{
 		return false;
@@ -138,6 +144,12 @@ bool UPotatoHarvestComponent::SetPlantStage(UPotatoPlantTarget& Plant, int32 New
 	CurrentVisual.RemoveInstanceById(Plant.VisualId);
 	Plant.VisualId = NewId;
 	Plant.StageIndex = NewStageIndex;
+	if (Plant.HitVisual)
+	{
+		Plant.HitInstance = NextVisual;
+		Plant.HitVisual->SetStaticMesh(NextVisual->GetStaticMesh());
+		Plant.HitVisual->SetRenderCustomDepth(NewStageIndex != 0);
+	}
 	return true;
 }
 
@@ -184,13 +196,13 @@ UPotatoPlantTarget* UPotatoHarvestComponent::FindClosestPlant(const FVector& Pos
 
 void UPotatoHarvestComponent::ShowPlantHealth(UPotatoPlantTarget& Target) const
 {
-	if (Target.Plot.Get() == this && Target.IsRegistered() && Target.HitsUntilRuined > 0)
+	if (Target.Plot.Get() == this && Target.IsPlantAlive())
 	{
 		Target.ShowHealthBar(CropHealthBarClass);
 	}
 }
 
-bool UPotatoHarvestComponent::DamagePlant(UPotatoPlantTarget& Target)
+bool UPotatoHarvestComponent::DamagePlant(UPotatoPlantTarget& Target, const FVector& Direction)
 {
 	const int32 Index = Plants.IndexOfByKey(&Target);
 	if (Index == INDEX_NONE)
@@ -202,7 +214,12 @@ bool UPotatoHarvestComponent::DamagePlant(UPotatoPlantTarget& Target)
 	{
 		return false;
 	}
-	if (--Target.HitsUntilRuined > 0)
+	--Target.HitsUntilRuined;
+	if (CombatEffects && CombatEffects->HitFlashMaterial && GetWorld()->GetNetMode() != NM_DedicatedServer)
+	{
+		Target.StartHitVisual(Visual, CombatEffects->HitFlashMaterial, Direction);
+	}
+	if (Target.HitsUntilRuined > 0)
 	{
 		ShowPlantHealth(Target);
 		return true;
@@ -212,13 +229,104 @@ bool UPotatoHarvestComponent::DamagePlant(UPotatoPlantTarget& Target)
 		RuinedSoil->AddInstanceById(Target.CropTransform, false);
 	}
 	Visual.RemoveInstanceById(Target.VisualId);
+	Target.VisualId = FPrimitiveInstanceId();
 	if (Target.StageIndex < StageCount - 1 && --GrowingPlants == 0)
 	{
 		GetWorld()->GetTimerManager().ClearTimer(GrowthTimer);
 	}
 	Plants.RemoveAtSwap(Index, EAllowShrinking::No);
-	Target.DestroyComponent();
+	AFarmImpactBurst::Spawn(*GetWorld(), CombatEffects, EFarmImpactKind::CropBreak, Target.GetComponentLocation() + FVector(0, 0, 12));
+	Target.ShowHealthBar(CropHealthBarClass);
+	if (!Target.HealthBar)
+	{
+		GetWorld()->GetTimerManager().SetTimer(Target.HealthBarTimer, &Target, &UPotatoPlantTarget::OnHealthBarExpired, DestroyedHealthBarDuration);
+	}
 	return true;
+}
+
+UPotatoPlantTarget::UPotatoPlantTarget()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.bStartWithTickEnabled = false;
+}
+
+FTransform UPotatoPlantTarget::GetInstanceTransform() const
+{
+	FTransform Transform = CropTransform;
+	if (HitVisual)
+	{
+		Transform.SetScale3D(FVector::ZeroVector);
+	}
+	return Transform;
+}
+
+void UPotatoPlantTarget::StartHitVisual(UInstancedStaticMeshComponent& Instance, UMaterialInterface* FlashMaterial,
+	const FVector& Direction)
+{
+	if (!HitVisual)
+	{
+		HitVisual = NewObject<UStaticMeshComponent>(GetOwner(), NAME_None, RF_Transient);
+		HitVisual->SetupAttachment(GetAttachParent());
+		HitVisual->SetMobility(EComponentMobility::Movable);
+		HitVisual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		HitVisual->SetCanEverAffectNavigation(false);
+		HitVisual->SetStaticMesh(Instance.GetStaticMesh());
+		HitVisual->SetCustomDepthStencilValue(PotatoOutlineStencil);
+		HitVisual->SetRenderCustomDepth(StageIndex != 0);
+		HitVisual->SetRelativeTransform(CropTransform);
+		HitVisual->RegisterComponent();
+		HitInstance = &Instance;
+		Instance.UpdateInstanceTransformById(VisualId, GetInstanceTransform(), false, true);
+	}
+
+	HitDirection = GetAttachParent()->GetComponentTransform().InverseTransformVectorNoScale(Direction).GetSafeNormal2D();
+	HitElapsed = 0.0f;
+	HitFlash.Start(*HitVisual, FlashMaterial);
+	SetComponentTickEnabled(true);
+}
+
+void UPotatoPlantTarget::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	HitElapsed += DeltaTime;
+	const float Duration = HitsUntilRuined > 0 ? FFarmHitFlash::Duration : CropBreakVisualDuration;
+	if (HitElapsed >= Duration)
+	{
+		RemoveHitVisual(true);
+		return;
+	}
+
+	HitFlash.Update(DeltaTime);
+	const float Alpha = HitElapsed / Duration;
+	const float Recoil = FMath::Sin(UE_PI * FMath::Sqrt(Alpha));
+	FTransform Transform = CropTransform;
+	Transform.AddToTranslation((HitDirection * 22.0f + FVector(0, 0, 7)) * Recoil);
+	const FVector Tilt = (FVector::UpVector ^ HitDirection).GetSafeNormal();
+	if (!Tilt.IsNearlyZero())
+	{
+		Transform.ConcatenateRotation(FQuat(Tilt, FMath::DegreesToRadians(17.0f * Recoil)));
+	}
+	if (HitsUntilRuined == 0)
+	{
+		Transform.MultiplyScale3D(FVector(1.0f - FMath::SmoothStep(.12f, 1.0f, Alpha)));
+	}
+	HitVisual->SetRelativeTransform(Transform);
+}
+
+void UPotatoPlantTarget::RemoveHitVisual(bool bRestoreInstance)
+{
+	if (UInstancedStaticMeshComponent* Instance = HitInstance.Get(); bRestoreInstance && Instance && Instance->IsValidId(VisualId))
+	{
+		Instance->UpdateInstanceTransformById(VisualId, CropTransform, false, true);
+	}
+	HitInstance.Reset();
+	HitFlash.Stop();
+	if (HitVisual)
+	{
+		HitVisual->DestroyComponent();
+		HitVisual = nullptr;
+	}
+	SetComponentTickEnabled(false);
 }
 
 void UPotatoPlantTarget::ShowHealthBar(TSubclassOf<UFarmCropHealthBar> WidgetClass)
@@ -247,7 +355,17 @@ void UPotatoPlantTarget::ShowHealthBar(TSubclassOf<UFarmCropHealthBar> WidgetCla
 	{
 		Bar->ShowHealth(static_cast<float>(HitsUntilRuined) / MaxHealth);
 	}
-	World->GetTimerManager().SetTimer(HealthBarTimer, this, &UPotatoPlantTarget::RemoveHealthBar, HealthBarDuration);
+	const float Duration = HitsUntilRuined > 0 ? HealthBarDuration : DestroyedHealthBarDuration;
+	World->GetTimerManager().SetTimer(HealthBarTimer, this, &UPotatoPlantTarget::OnHealthBarExpired, Duration);
+}
+
+void UPotatoPlantTarget::OnHealthBarExpired()
+{
+	RemoveHealthBar();
+	if (HitsUntilRuined == 0)
+	{
+		DestroyComponent();
+	}
 }
 
 void UPotatoPlantTarget::RemoveHealthBar()
@@ -266,6 +384,7 @@ void UPotatoPlantTarget::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		World->GetTimerManager().ClearTimer(HealthBarTimer);
 	}
 	RemoveHealthBar();
+	RemoveHitVisual(false);
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -276,7 +395,7 @@ FText UPotatoPlantTarget::GetInteractionText() const
 
 bool UPotatoPlantTarget::IsAvailable() const
 {
-	return StageIndex == StageCount - 1 && Plot.IsValid() && IsRegistered();
+	return StageIndex == StageCount - 1 && Plot.IsValid() && IsPlantAlive();
 }
 
 bool UPotatoPlantTarget::TryInteract(APlayerController& Player)

@@ -1,9 +1,11 @@
 #pragma once
 
+#include "Effects/FarmHitFlash.h"
 #include "GameFramework/Character.h"
 #include "FarmSweetPotatoZombie.generated.h"
 
 class UAnimSequenceBase;
+class UFarmCombatEffects;
 class USkeletalMesh;
 class UPotatoHarvestComponent;
 class UPotatoPlantTarget;
@@ -29,6 +31,7 @@ protected:
 private:
 	void FindPlant();
 	void Strike(UPotatoPlantTarget& Plant, const FVector& Direction, double Now);
+	bool UpdateKnockback(float DeltaSeconds);
 
 	UPROPERTY(EditDefaultsOnly, Category = "Zombie", meta = (ClampMin = "1"))
 	float MaxHealth = 3.0f;
@@ -54,9 +57,15 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "Animation")
 	TObjectPtr<UAnimSequenceBase> AttackAnimation;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Combat Effects")
+	TObjectPtr<UFarmCombatEffects> CombatEffects;
+
 	TArray<TWeakObjectPtr<UPotatoHarvestComponent>> Plots;
 	TWeakObjectPtr<UPotatoHarvestComponent> TargetPlot;
 	TWeakObjectPtr<UPotatoPlantTarget> TargetPlant;
+	FFarmHitFlash HitFlash;
+	FVector KnockbackOffset = FVector::ZeroVector;
+	float KnockbackElapsed = 0.0f;
 	double NextAttackAt = 0.0;
 	double ImpactAt = 0.0;
 	float Health = 0.0f;

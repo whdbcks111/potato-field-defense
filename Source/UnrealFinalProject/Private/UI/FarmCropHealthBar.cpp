@@ -5,6 +5,32 @@
 void UFarmCropHealthBar::ShowHealth(float Fraction)
 {
 	const float Health = FMath::Clamp(Fraction, 0.0f, 1.0f);
+	const float Previous = CropHealth->GetPercent();
+	if (!bInitialized || Health > Previous)
+	{
+		bInitialized = true;
+		bAnimatingTrail = false;
+		DamageTrail->SetPercent(Health);
+	}
+	else if (Health < Previous)
+	{
+		TrailStart = FMath::Max(DamageTrail->GetPercent(), Previous);
+		TrailElapsed = 0.0f;
+		bAnimatingTrail = true;
+	}
 	CropHealth->SetPercent(Health);
 	CropHealth->SetFillColorAndOpacity(FMath::Lerp(LowHealthColor, FullHealthColor, FMath::Square(Health)));
+}
+
+void UFarmCropHealthBar::NativeTick(const FGeometry& Geometry, float DeltaTime)
+{
+	Super::NativeTick(Geometry, DeltaTime);
+	if (!bAnimatingTrail)
+	{
+		return;
+	}
+	TrailElapsed += DeltaTime;
+	const float Progress = FMath::Clamp((TrailElapsed - TrailDelay) / FMath::Max(.01f, TrailDuration), 0.0f, 1.0f);
+	DamageTrail->SetPercent(FMath::InterpEaseInOut(TrailStart, CropHealth->GetPercent(), Progress, 2.0f));
+	bAnimatingTrail = Progress < 1.0f;
 }

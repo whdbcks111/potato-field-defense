@@ -3,10 +3,17 @@
 #include "Animation/AnimSequenceBase.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Effects/FarmCombatEffects.h"
+#include "Engine/DamageEvents.h"
 #include "Engine/World.h"
 #include "Engine/SkeletalMesh.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Gameplay/PotatoHarvestComponent.h"
+
+namespace
+{
+	constexpr float KnockbackDuration = .24f;
+}
 
 AFarmSweetPotatoZombie::AFarmSweetPotatoZombie()
 {
@@ -66,11 +73,12 @@ void AFarmSweetPotatoZombie::FindPlant()
 void AFarmSweetPotatoZombie::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (Health <= 0.0f)
+	HitFlash.Update(DeltaSeconds);
+	if (UpdateKnockback(DeltaSeconds) || Health <= 0.0f)
 	{
 		return;
 	}
-	if (!TargetPlant.IsValid())
+	if (!TargetPlant.IsValid() || !TargetPlant->IsPlantAlive())
 	{
 		FindPlant();
 	}
@@ -115,7 +123,7 @@ void AFarmSweetPotatoZombie::Strike(UPotatoPlantTarget& Plant, const FVector& Di
 		ImpactAt = 0.0;
 		if (UPotatoHarvestComponent* Plot = TargetPlot.Get())
 		{
-			Plot->DamagePlant(Plant);
+			Plot->DamagePlant(Plant, Direction);
 		}
 		return;
 	}
@@ -150,14 +158,56 @@ float AFarmSweetPotatoZombie::TakeDamage(float DamageAmount, const FDamageEvent&
 		return 0.0f;
 	}
 	const float Applied = FMath::Clamp(Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser), 0.0f, Health);
+	if (Applied <= 0.0f)
+	{
+		return 0.0f;
+	}
+
+	FVector Away = DamageCauser ? (GetActorLocation() - DamageCauser->GetActorLocation()).GetSafeNormal2D() : FVector::ZeroVector;
+	if (DamageEvent.IsOfType(FPointDamageEvent::ClassID))
+	{
+		Away = static_cast<const FPointDamageEvent&>(DamageEvent).ShotDirection.GetSafeNormal2D();
+	}
+	if (Away.IsNearlyZero())
+	{
+		Away = -GetActorForwardVector().GetSafeNormal2D();
+	}
+	KnockbackOffset = Away * FMath::Lerp(56.0f, 86.0f, FMath::Clamp((Applied - 1.0f), 0.0f, 1.0f));
+	KnockbackElapsed = 0.0f;
+	ImpactAt = 0.0;
+	bPlayingWalk = false;
+	GetCharacterMovement()->StopMovementImmediately();
+	GetMesh()->Stop();
+	if (CombatEffects)
+	{
+		HitFlash.Start(*GetMesh(), CombatEffects->HitFlashMaterial);
+	}
+
 	Health -= Applied;
 	if (Health <= 0.0f)
 	{
 		GetCharacterMovement()->DisableMovement();
-		GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		GetMesh()->Stop();
+		GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Ignore);
 		SetActorScale3D(GetActorScale3D() * .78f);
-		SetLifeSpan(.22f);
+		SetLifeSpan(FFarmHitFlash::Duration);
 	}
 	return Applied;
+}
+
+bool AFarmSweetPotatoZombie::UpdateKnockback(float DeltaSeconds)
+{
+	if (KnockbackOffset.IsNearlyZero())
+	{
+		return false;
+	}
+	const float Previous = FMath::InterpEaseOut(0.0f, 1.0f, KnockbackElapsed / KnockbackDuration, 3.0f);
+	KnockbackElapsed = FMath::Min(KnockbackDuration, KnockbackElapsed + DeltaSeconds);
+	const float Next = FMath::InterpEaseOut(0.0f, 1.0f, KnockbackElapsed / KnockbackDuration, 3.0f);
+	FHitResult BlockingHit;
+	AddActorWorldOffset(KnockbackOffset * (Next - Previous), true, &BlockingHit);
+	if (BlockingHit.bBlockingHit || KnockbackElapsed >= KnockbackDuration)
+	{
+		KnockbackOffset = FVector::ZeroVector;
+	}
+	return true;
 }

@@ -4,6 +4,7 @@
 #include "FarmPotatoProjectile.generated.h"
 
 class UFarmWeaponDefinition;
+class UFarmCombatEffects;
 class UProjectileMovementComponent;
 class USphereComponent;
 class UStaticMeshComponent;
@@ -30,6 +31,10 @@ private:
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UProjectileMovementComponent> Movement;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UFarmCombatEffects> CombatEffects;
+
+	FVector TravelDirection = FVector::ZeroVector;
 	float Damage = 0.0f;
 	float SplashRadius = 0.0f;
 };

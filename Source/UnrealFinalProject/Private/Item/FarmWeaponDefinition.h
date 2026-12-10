@@ -5,6 +5,7 @@
 
 class UStaticMesh;
 class UTexture2D;
+class UFarmCombatEffects;
 
 UCLASS(BlueprintType)
 class UFarmWeaponDefinition : public UDataAsset
@@ -47,4 +48,7 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (ClampMin = "0.1"))
 	float ProjectileScale = 1.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Combat Effects")
+	TObjectPtr<UFarmCombatEffects> CombatEffects;
 };
