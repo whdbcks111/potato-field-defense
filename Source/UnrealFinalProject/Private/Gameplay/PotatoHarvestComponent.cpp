@@ -72,34 +72,31 @@ void UPotatoHarvestComponent::BeginPlay()
 	}
 
 	GrowingPlants = Plants.Num();
-	if (GrowingPlants > 0 && GrowthChance > 0.0f)
+	EnsureGrowthTimer();
+}
+
+void UPotatoHarvestComponent::EnsureGrowthTimer()
+{
+	FTimerManager& Timers = GetWorld()->GetTimerManager();
+	if (GrowingPlants > 0 && GrowthChance > 0.0f && !Timers.IsTimerActive(GrowthTimer))
 	{
-		GetWorld()->GetTimerManager().SetTimer(GrowthTimer, this, &UPotatoHarvestComponent::RollGrowth,
-			FMath::Max(0.1f, GrowthInterval), true);
+		Timers.SetTimer(GrowthTimer, this, &UPotatoHarvestComponent::RollGrowth, GetGrowthInterval(), true);
 	}
 }
 
 void UPotatoHarvestComponent::RollGrowth()
 {
+	const double Now = GetWorld()->GetTimeSeconds();
 	for (UPotatoPlantTarget* Plant : Plants)
 	{
-		if (Plant->StageIndex == StageCount - 1 || (GrowthChance < 1.0f && FMath::FRand() >= GrowthChance))
+		if (Plant->StageIndex == StageCount - 1 || Now < Plant->NextGrowthRollAt
+			|| (GrowthChance < 1.0f && FMath::FRand() >= GrowthChance))
 		{
 			continue;
 		}
-		UInstancedStaticMeshComponent& CurrentVisual = *StageVisuals[Plant->StageIndex];
-		if (!CurrentVisual.IsValidId(Plant->VisualId))
-		{
-			continue;
-		}
-		const FPrimitiveInstanceId NextId = StageVisuals[Plant->StageIndex + 1]->AddInstanceById(Plant->CropTransform, false);
-		if (!NextId.IsValid())
-		{
-			continue;
-		}
-		CurrentVisual.RemoveInstanceById(Plant->VisualId);
-		Plant->VisualId = NextId;
-		if (++Plant->StageIndex == StageCount - 1)
+
+		const int32 NextStage = Plant->StageIndex + 1;
+		if (SetPlantStage(*Plant, NextStage) && NextStage == StageCount - 1)
 		{
 			--GrowingPlants;
 		}
@@ -108,6 +105,26 @@ void UPotatoHarvestComponent::RollGrowth()
 	{
 		GetWorld()->GetTimerManager().ClearTimer(GrowthTimer);
 	}
+}
+
+bool UPotatoHarvestComponent::SetPlantStage(UPotatoPlantTarget& Plant, int32 NewStageIndex)
+{
+	UInstancedStaticMeshComponent& CurrentVisual = *StageVisuals[Plant.StageIndex];
+	if (!CurrentVisual.IsValidId(Plant.VisualId))
+	{
+		return false;
+	}
+
+	const FPrimitiveInstanceId NewId = StageVisuals[NewStageIndex]->AddInstanceById(Plant.CropTransform, false);
+	if (!NewId.IsValid())
+	{
+		return false;
+	}
+
+	CurrentVisual.RemoveInstanceById(Plant.VisualId);
+	Plant.VisualId = NewId;
+	Plant.StageIndex = NewStageIndex;
+	return true;
 }
 
 void UPotatoHarvestComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -123,18 +140,15 @@ bool UPotatoHarvestComponent::TryHarvest(UPotatoPlantTarget& Target, APlayerCont
 		return false;
 	}
 	UPotatoWalletComponent* Wallet = Player.FindComponentByClass<UPotatoWalletComponent>();
-	const int32 PlantIndex = Plants.IndexOfByKey(&Target);
-	UInstancedStaticMeshComponent& Visual = *StageVisuals[Target.StageIndex];
-	if (!Wallet || PlantIndex == INDEX_NONE || !Visual.IsValidId(Target.VisualId))
+	if (!Wallet || !SetPlantStage(Target, 0))
 	{
 		return false;
 	}
 
-	const FVector Position = Target.GetComponentLocation();
-	Visual.RemoveInstanceById(Target.VisualId);
-	Plants.RemoveAtSwap(PlantIndex, EAllowShrinking::No);
-	Target.DestroyComponent();
-	Wallet->StoreHarvest(FMath::RandRange(1, 3), Position);
+	Target.NextGrowthRollAt = GetWorld()->GetTimeSeconds() + GetGrowthInterval();
+	++GrowingPlants;
+	EnsureGrowthTimer();
+	Wallet->StoreHarvest(FMath::RandRange(1, 3), Target.GetComponentLocation());
 	return true;
 }
 

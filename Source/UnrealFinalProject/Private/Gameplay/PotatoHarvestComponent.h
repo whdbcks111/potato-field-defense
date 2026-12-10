@@ -23,7 +23,10 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
+	void EnsureGrowthTimer();
 	void RollGrowth();
+	bool SetPlantStage(UPotatoPlantTarget& Plant, int32 NewStageIndex);
+	float GetGrowthInterval() const { return FMath::Max(0.1f, GrowthInterval); }
 
 	UPROPERTY(EditAnywhere, Category = "Growth", meta = (Tooltip = "싹이 나오기 전부터 수확 가능 상태까지 순서대로 배치한 메시"))
 	TArray<TObjectPtr<UStaticMesh>> StageMeshes;
@@ -61,5 +64,6 @@ private:
 	TWeakObjectPtr<UPotatoHarvestComponent> Plot;
 	FTransform CropTransform;
 	FPrimitiveInstanceId VisualId;
+	double NextGrowthRollAt = 0.0;
 	int32 StageIndex = 0;
 };
