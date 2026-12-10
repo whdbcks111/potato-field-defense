@@ -66,10 +66,10 @@ Content Browser의 `Content/Rendering/Toon/MI_PP_FarmToon`에서 **Shadow Tint**
 
 `BP_FarmPlayer`의 **Mesh**는 `SKM_Farmer`, **Anim Class**는 `ABP_Farmer`입니다. 농부는 머리가 크고 팔다리가 짧은 약 3등신입니다. 동그란 코와 반달 모양의 웃는 눈을 그린 시안으로 모델을 제작했습니다. 관련 에셋은 `Content/Character/Player/Farmer`에 있습니다.
 
-`ABP_Farmer`는 바닥과 평행한 이동 속도를 읽어 `A_Farmer_Idle`과 `A_Farmer_Walk`를 섞습니다. 이동 거리는 Character Movement가 계산하고, 걷기 클립은 제자리에서 반복됩니다. 짧아진 걸음에 맞춘 최고 이동 속도는 165 cm/s이며, `BP_FarmPlayer`의 **Character Movement → Max Walk Speed**에서 조절합니다.
+`ABP_Farmer`는 바닥과 평행한 이동 속도를 읽어 `A_Farmer_Idle`과 `A_Farmer_Walk`를 섞습니다. 이동 거리는 Character Movement가 계산하고, 걷기 클립은 제자리에서 반복됩니다. 최고 이동 속도는 495 cm/s이며, `BP_FarmPlayer`의 **Character Movement → Max Walk Speed**에서 조절합니다.
 
 `M_Farmer`와 `M_FarmTree`는 기본 색상 텍스처를 쓰는 불투명 머티리얼입니다. 맵의 **Farm Toon Rendering**이 농부와 나무에 하늘색 그림자와 얇은 외곽선을 적용합니다.
 
 농부와 색상 텍스처는 승인한 ImageGen 시안을 사용해 Meshy Image to 3D API로 생성했습니다. 농부는 UE5 Mannequin 템플릿으로 리깅한 뒤 전용 스켈레톤으로 가져왔습니다. 걷기는 리깅에 포함된 클립이고 대기는 Meshy 라이브러리의 `Idle_02`입니다. 울타리와 밭은 프로젝트에서 제작한 메시와 색상 팔레트를 사용합니다. [Meshy 이용약관](https://www.meshy.ai/terms-of-use)
 
-UE 5.8.4에서 농부와 성장 Blueprint를 컴파일했습니다. `L_Farm`의 PIE에서 농부의 걷기와 대기 전환, 울타리 충돌도 확인했습니다.
+UE 5.8.4에서 농부와 성장 Blueprint를 컴파일했습니다. `L_Farm`의 PIE에서 농부의 걷기와 대기 전환, 울타리 충돌도 확인했습니다. 이동 속도를 바꾼 뒤 같은 길을 W로 이동해 최고 속도 495 cm/s를 측정했고, 키를 놓으면 멈추는 것을 확인했습니다.
