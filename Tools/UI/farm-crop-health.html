@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>감자밭 작물 체력바 스프라이트</title>
+<style>
+body { margin: 32px; color: #344630; background: #f6f3e6; font: 16px system-ui, sans-serif; }
+h1 { font-size: 21px; }
+.swatch { display: flex; align-items: center; gap: 12px; margin: 11px 0; }
+.track { position: relative; width: 88px; height: 14px; background-size: 100% 100%; overflow: hidden; }
+.track::after { position: absolute; inset: 3px; content: ''; border-radius: 6px;
+  background: var(--fill); clip-path: inset(0 var(--missing) 0 0); }
+a { display: inline-block; margin: 8px 8px 0 0; padding: 6px 9px; color: inherit; border: 1px solid #abbe92; border-radius: 7px; }
+</style>
+</head>
+<body>
+<h1>감자밭 작물 체력바</h1>
+<div class="swatch"><div class="track" style="--fill:#fff;--missing:0%"></div>공격받기 전</div>
+<div class="swatch"><div class="track" style="--fill:#ec8f8f;--missing:50%"></div>한 번 맞은 뒤</div>
+<div class="downloads" aria-label="PNG 다운로드"></div>
+<script>
+function render(paint) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 176;
+  canvas.height = 28;
+  paint(canvas.getContext('2d'));
+  return canvas.toDataURL('image/png');
+}
+function capsule(ctx, x, y, w, h, color) {
+  ctx.beginPath();
+  ctx.roundRect(x,y,w,h,h/2);
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+const track = render(ctx => {
+  capsule(ctx,0,0,176,28,'#d7cb95');
+  capsule(ctx,2,2,172,24,'#343729');
+  capsule(ctx,5,5,166,18,'#514633');
+});
+const fill = render(ctx => capsule(ctx,0,0,176,28,'#ffffff'));
+for (const element of document.querySelectorAll('.track')) element.style.backgroundImage = 'url('+track+')';
+for (const [name,data] of [['T_CropHealthTrack',track],['T_CropHealthFill',fill]]) {
+  const download = document.createElement('a');
+  download.href = data;
+  download.download = name+'.png';
+  download.textContent = name;
+  document.querySelector('.downloads').append(download);
+}
+</script>
+</body>
+</html>

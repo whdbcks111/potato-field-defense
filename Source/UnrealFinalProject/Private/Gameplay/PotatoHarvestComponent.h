@@ -7,7 +7,9 @@
 #include "PotatoHarvestComponent.generated.h"
 
 class UInstancedStaticMeshComponent;
+class UFarmCropHealthBar;
 class UStaticMesh;
+class UWidgetComponent;
 class UPotatoPlantTarget;
 
 UCLASS(ClassGroup = (Farm), meta = (BlueprintSpawnableComponent))
@@ -18,6 +20,7 @@ class UPotatoHarvestComponent : public UActorComponent
 public:
 	bool TryHarvest(UPotatoPlantTarget& Target, APlayerController& Player);
 	UPotatoPlantTarget* FindClosestPlant(const FVector& Position) const;
+	void ShowPlantHealth(UPotatoPlantTarget& Target) const;
 	bool DamagePlant(UPotatoPlantTarget& Target);
 
 protected:
@@ -35,6 +38,9 @@ private:
 
 	UPROPERTY(EditAnywhere, Category = "Growth", meta = (Tooltip = "고구마 좀비가 망가뜨린 자리에 남는 흙 메시"))
 	TObjectPtr<UStaticMesh> RuinedSoilMesh;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Crop Health")
+	TSubclassOf<UFarmCropHealthBar> CropHealthBarClass;
 
 	UPROPERTY(EditAnywhere, Category = "Growth", meta = (Units = "s", ClampMin = "0.1", Tooltip = "포기마다 성장 확률을 판정하는 간격"))
 	float GrowthInterval = 2.0f;
@@ -66,13 +72,23 @@ public:
 	virtual bool IsAvailable() const override;
 	virtual bool TryInteract(APlayerController& Player) override;
 
+protected:
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
 private:
 	friend class UPotatoHarvestComponent;
+	static constexpr int32 MaxHealth = 2;
+	void ShowHealthBar(TSubclassOf<UFarmCropHealthBar> WidgetClass);
+	void RemoveHealthBar();
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWidgetComponent> HealthBar;
 
 	TWeakObjectPtr<UPotatoHarvestComponent> Plot;
 	FTransform CropTransform;
 	FPrimitiveInstanceId VisualId;
 	double NextGrowthRollAt = 0.0;
 	int32 StageIndex = 0;
-	int32 HitsUntilRuined = 2;
+	int32 HitsUntilRuined = MaxHealth;
+	FTimerHandle HealthBarTimer;
 };

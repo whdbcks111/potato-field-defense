@@ -127,6 +127,10 @@ void AFarmSweetPotatoZombie::Strike(UPotatoPlantTarget& Plant, const FVector& Di
 	bPlayingWalk = false;
 	ImpactAt = Now + AttackWindup;
 	NextAttackAt = Now + AttackInterval;
+	if (const UPotatoHarvestComponent* Plot = TargetPlot.Get())
+	{
+		Plot->ShowPlantHealth(Plant);
+	}
 	if (AttackAnimation)
 	{
 		GetMesh()->PlayAnimation(AttackAnimation, false);

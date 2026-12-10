@@ -2,8 +2,10 @@
 
 #include "Character/FarmPlayerController.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/WidgetComponent.h"
 #include "Engine/World.h"
 #include "Inventory/PotatoWalletComponent.h"
+#include "UI/FarmCropHealthBar.h"
 
 #define LOCTEXT_NAMESPACE "PotatoHarvest"
 
@@ -12,6 +14,8 @@ namespace
 	constexpr int32 StageCount = 10;
 	// M_PP_FarmToon에서 작물의 외곽선에만 사용하는 스텐실 값이다.
 	constexpr int32 PotatoOutlineStencil = 17;
+	constexpr float HealthBarDuration = 2.1f;
+	constexpr float HealthBarHeight = 74.0f;
 }
 
 void UPotatoHarvestComponent::BeginPlay()
@@ -178,6 +182,14 @@ UPotatoPlantTarget* UPotatoHarvestComponent::FindClosestPlant(const FVector& Pos
 	return Closest;
 }
 
+void UPotatoHarvestComponent::ShowPlantHealth(UPotatoPlantTarget& Target) const
+{
+	if (Target.Plot.Get() == this && Target.IsRegistered() && Target.HitsUntilRuined > 0)
+	{
+		Target.ShowHealthBar(CropHealthBarClass);
+	}
+}
+
 bool UPotatoHarvestComponent::DamagePlant(UPotatoPlantTarget& Target)
 {
 	const int32 Index = Plants.IndexOfByKey(&Target);
@@ -192,6 +204,7 @@ bool UPotatoHarvestComponent::DamagePlant(UPotatoPlantTarget& Target)
 	}
 	if (--Target.HitsUntilRuined > 0)
 	{
+		ShowPlantHealth(Target);
 		return true;
 	}
 	if (RuinedSoil)
@@ -206,6 +219,54 @@ bool UPotatoHarvestComponent::DamagePlant(UPotatoPlantTarget& Target)
 	Plants.RemoveAtSwap(Index, EAllowShrinking::No);
 	Target.DestroyComponent();
 	return true;
+}
+
+void UPotatoPlantTarget::ShowHealthBar(TSubclassOf<UFarmCropHealthBar> WidgetClass)
+{
+	UWorld* World = GetWorld();
+	if (!WidgetClass || !World || World->GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	if (!HealthBar)
+	{
+		HealthBar = NewObject<UWidgetComponent>(GetOwner(), NAME_None, RF_Transient);
+		HealthBar->SetupAttachment(this);
+		HealthBar->SetRelativeLocation(FVector(0, 0, HealthBarHeight));
+		HealthBar->SetWidgetSpace(EWidgetSpace::Screen);
+		HealthBar->SetDrawSize(FVector2D(88, 14));
+		HealthBar->SetPivot(FVector2D(.5, 1.0));
+		HealthBar->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		HealthBar->SetCanEverAffectNavigation(false);
+		HealthBar->SetWidgetClass(WidgetClass);
+		HealthBar->RegisterComponent();
+		HealthBar->InitWidget();
+	}
+
+	if (UFarmCropHealthBar* Bar = Cast<UFarmCropHealthBar>(HealthBar->GetUserWidgetObject()))
+	{
+		Bar->ShowHealth(static_cast<float>(HitsUntilRuined) / MaxHealth);
+	}
+	World->GetTimerManager().SetTimer(HealthBarTimer, this, &UPotatoPlantTarget::RemoveHealthBar, HealthBarDuration);
+}
+
+void UPotatoPlantTarget::RemoveHealthBar()
+{
+	if (HealthBar)
+	{
+		HealthBar->DestroyComponent();
+		HealthBar = nullptr;
+	}
+}
+
+void UPotatoPlantTarget::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(HealthBarTimer);
+	}
+	RemoveHealthBar();
+	Super::EndPlay(EndPlayReason);
 }
 
 FText UPotatoPlantTarget::GetInteractionText() const
