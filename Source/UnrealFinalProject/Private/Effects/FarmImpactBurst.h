@@ -5,6 +5,7 @@
 
 class UFarmCombatEffects;
 class UInstancedStaticMeshComponent;
+class UStaticMeshComponent;
 
 enum class EFarmImpactKind : uint8
 {
@@ -29,16 +30,31 @@ protected:
 private:
 	struct FParticle
 	{
+		FVector Origin;
 		FVector Velocity;
 		FVector Scale;
 		FVector Spin;
 		float Lifetime;
 	};
 
+	struct FRadialAccent
+	{
+		int32 Count = 0;
+		float Radius = 0.0f;
+		float Width = 0.0f;
+		float Duration = 0.0f;
+		bool bSpokes = false;
+	};
+
 	void Start(const UFarmCombatEffects& Effects, EFarmImpactKind Kind);
 	void FillParticles(UInstancedStaticMeshComponent& Mesh, TArray<FParticle>& Particles, const UFarmCombatEffects& Effects,
-		FRandomStream& Random, const FLinearColor& Color, int32 Count, float Speed, float Size, float HeightRatio, float Lifetime);
+		FRandomStream& Random, const FLinearColor& Color, int32 Count, float Speed, const FVector2f& Lift,
+		const FVector& Size, float Lifetime, float SpinSpeed);
 	void UpdateParticles(UInstancedStaticMeshComponent& Mesh, const TArray<FParticle>& Particles);
+	void ConfigureFlash(const UFarmCombatEffects& Effects, const FLinearColor& Color, float Diameter, float Duration);
+	void ConfigureAccent(const UFarmCombatEffects& Effects, const FLinearColor& Color, const FRadialAccent& Shape, float Angle);
+	void UpdateFlash();
+	void UpdateAccent();
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UInstancedStaticMeshComponent> Fragments;
@@ -46,8 +62,18 @@ private:
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UInstancedStaticMeshComponent> Puffs;
 
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UInstancedStaticMeshComponent> Accent;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> Flash;
+
 	TArray<FParticle> FragmentParticles;
 	TArray<FParticle> PuffParticles;
 	TArray<FTransform> Transforms;
+	FRadialAccent AccentShape;
+	float AccentStartAngle = 0.0f;
+	float FlashScale = 0.0f;
+	float FlashDuration = 0.0f;
 	float Elapsed = 0.0f;
 };
