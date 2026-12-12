@@ -21,6 +21,10 @@ void AFarmRaidDirector::BeginPlay()
 			Plots.AddUnique(Plot);
 		}
 	}
+	if (BossClass && BossClass->HasAnyClassFlags(CLASS_Abstract))
+	{
+		BossClass = nullptr;
+	}
 	MonsterSequence.RemoveAll([](const TSubclassOf<AFarmMonster>& Type)
 	{
 		return !Type || Type->HasAnyClassFlags(CLASS_Abstract);
@@ -59,7 +63,8 @@ void AFarmRaidDirector::BeginWave()
 	PhaseEnd = PhaseStart + WaveDuration;
 	GetWorldTimerManager().SetTimer(PhaseTimer, this, &AFarmRaidDirector::CheckWaveClear, WaveDuration);
 	// 간격이 길더라도 마지막 몬스터가 웨이브 안에 등장하도록 한다.
-	const float Interval = FMath::Min(SpawnInterval, WaveDuration / ZombieCount);
+	WaveCount = ZombieCount + WaveNumber - 1 + (IsBossWave() ? 1 : 0);
+	const float Interval = FMath::Min(SpawnInterval * ZombieCount, WaveDuration) / WaveCount;
 	GetWorldTimerManager().SetTimer(SpawnTimer, this, &AFarmRaidDirector::SpawnMonster, Interval, true);
 	SpawnMonster();
 }
@@ -90,13 +95,15 @@ void AFarmRaidDirector::SpawnMonster()
 	FActorSpawnParameters Spawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 	const FVector Position = GetActorTransform().TransformPosition(SpawnLocations[SpawnedCount % SpawnLocations.Num()]);
-	const TSubclassOf<AFarmMonster> Type = MonsterSequence[SpawnedCount % MonsterSequence.Num()];
+	const int32 Index = SpawnedCount - (IsBossWave() ? 1 : 0);
+	const TSubclassOf<AFarmMonster> Type = Index < 0 ? BossClass : MonsterSequence[Index % MonsterSequence.Num()];
 	if (AFarmMonster* Monster = GetWorld()->SpawnActor<AFarmMonster>(Type, Position, FRotator::ZeroRotator, Spawn))
 	{
 		WaveMonsters.Add(Monster);
-		Monster->AssignPlots(Plots);
+		Monster->StartRaid(Plots, 1.0f + HealthGrowth * (WaveNumber - 1),
+			1.0f + FMath::Min(.35f, .012f * (WaveNumber - 1)));
 	}
-	if (++SpawnedCount >= ZombieCount)
+	if (++SpawnedCount >= WaveCount)
 	{
 		GetWorldTimerManager().ClearTimer(SpawnTimer);
 	}

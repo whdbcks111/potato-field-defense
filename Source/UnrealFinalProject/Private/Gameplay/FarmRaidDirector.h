@@ -17,6 +17,7 @@ public:
 
 	float GetFenceYaw() const { return FenceYaw; }
 	FVector2D GetFenceHalfSize() const { return FenceHalfSize; }
+	bool IsBossWave() const { return !bPreparing && BossClass && WaveNumber > 0 && WaveNumber % 10 == 0; }
 	bool IsPreparing() const { return bPreparing; }
 	int32 GetWaveNumber() const { return WaveNumber; }
 	int32 GetRemainingAfterTimeout() const { return RemainingAfterTimeout; }
@@ -41,6 +42,12 @@ private:
 
 	UPROPERTY(EditAnywhere, Category = "Raid", meta = (DisplayName = "Default Monster", Tooltip = "등장 순서가 비어 있을 때 소환하는 기본 몬스터"))
 	TSubclassOf<AFarmMonster> ZombieClass;
+
+	UPROPERTY(EditAnywhere, Category = "Raid", meta = (Tooltip = "10의 배수 웨이브에서 첫 번째로 추가 소환하는 보스"))
+	TSubclassOf<AFarmMonster> BossClass;
+
+	UPROPERTY(EditAnywhere, Category = "Raid", meta = (ClampMin = "0", Tooltip = "웨이브마다 기본 체력에 더하는 비율"))
+	float HealthGrowth = 0.07f;
 
 	UPROPERTY(EditAnywhere, Category = "Raid", meta = (Tooltip = "유효한 클래스만 순서대로 반복한다. 같은 종류를 여러 번 배치할 수 있다."))
 	TArray<TSubclassOf<AFarmMonster>> MonsterSequence;
@@ -75,5 +82,6 @@ private:
 	int32 WaveNumber = 0;
 	bool bPreparing = false;
 	int32 SpawnedCount = 0;
+	int32 WaveCount = 0;
 	int32 RemainingAfterTimeout = 0;
 };

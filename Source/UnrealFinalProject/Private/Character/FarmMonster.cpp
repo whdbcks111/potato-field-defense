@@ -4,6 +4,8 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/WidgetComponent.h"
 #include "Gameplay/FarmMonsterRegistry.h"
+#include "Gameplay/FarmTurret.h"
+#include "Materials/MaterialInterface.h"
 #include "UI/FarmCropHealthBar.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -43,6 +45,10 @@ void AFarmMonster::BeginPlay()
 	{
 		GetMesh()->SetSkeletalMeshAsset(BodyMesh);
 		GetMesh()->SetRelativeTransform(BodyTransform);
+		if (BodyColor)
+		{
+			GetMesh()->SetMaterial(0, BodyColor);
+		}
 	}
 
 	if (GetNetMode() != NM_DedicatedServer && Health > 0.0f)
@@ -69,8 +75,11 @@ void AFarmMonster::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
-void AFarmMonster::AssignPlots(const TArray<TWeakObjectPtr<UPotatoHarvestComponent>>& InPlots)
+void AFarmMonster::StartRaid(const TArray<TWeakObjectPtr<UPotatoHarvestComponent>>& InPlots, float HealthScale, float SpeedScale)
 {
+	MaxHealth *= HealthScale;
+	Health = MaxHealth;
+	GetCharacterMovement()->MaxWalkSpeed *= SpeedScale;
 	Plots = InPlots;
 	FindPlant();
 }
@@ -106,7 +115,7 @@ void AFarmMonster::ApplyFrost(float Duration)
 		if (FrostUntil <= 0.0)
 		{
 			UnslowedSpeed = GetCharacterMovement()->MaxWalkSpeed;
-			GetCharacterMovement()->MaxWalkSpeed = UnslowedSpeed * 0.45f;
+			GetCharacterMovement()->MaxWalkSpeed = UnslowedSpeed * (1.0f - FrostPenalty);
 		}
 		FrostUntil = FMath::Max(FrostUntil, GetWorld()->GetTimeSeconds() + Duration);
 	}
@@ -157,7 +166,7 @@ void AFarmMonster::UpdateBehavior(float DeltaSeconds)
 		if (!bPlayingWalk && WalkAnimation)
 		{
 			GetMesh()->PlayAnimation(WalkAnimation, true);
-			GetMesh()->SetPlayRate(1.0f);
+			GetMesh()->SetPlayRate(GetCharacterMovement()->MaxWalkSpeed / 135.0f);
 			bPlayingWalk = true;
 		}
 		return;
@@ -232,12 +241,21 @@ float AFarmMonster::TakeDamage(float DamageAmount, const FDamageEvent& DamageEve
 	{
 		Away = -GetActorForwardVector().GetSafeNormal2D();
 	}
-	KnockbackOffset = Away * FMath::Lerp(56.0f, 86.0f, FMath::Clamp((Applied - 1.0f), 0.0f, 1.0f));
-	KnockbackElapsed = 0.0f;
-	ImpactAt = 0.0;
-	bPlayingWalk = false;
-	GetCharacterMovement()->StopMovementImmediately();
-	GetMesh()->Stop();
+	// 포탑은 약하게 밀지만 이미 시작한 작물 공격은 끊지 않는다.
+	const bool bTowerHit = DamageCauser && Cast<AFarmTurret>(DamageCauser->GetOwner());
+	if (PushScale > 0.0f && (!bTowerHit || ImpactAt <= 0.0))
+	{
+		const float Distance = bTowerHit ? 10.f : FMath::Lerp(56.f, 86.f, FMath::Clamp(Applied - 1.f, 0.f, 1.f));
+		KnockbackOffset = Away * Distance * PushScale;
+		KnockbackElapsed = 0.0f;
+		if (!bTowerHit)
+		{
+			ImpactAt = 0.0;
+			bPlayingWalk = false;
+			GetCharacterMovement()->StopMovementImmediately();
+			GetMesh()->Stop();
+		}
+	}
 	if (CombatEffects)
 	{
 		HitFlash.Start(*GetMesh(), CombatEffects->HitFlashMaterial);
@@ -254,6 +272,7 @@ float AFarmMonster::TakeDamage(float DamageAmount, const FDamageEvent& DamageEve
 		{
 			Registry->Unregister(*this);
 		}
+		GetMesh()->Stop();
 		GetCharacterMovement()->DisableMovement();
 		GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Ignore);
 		SetLifeSpan(DefeatHoldDuration);

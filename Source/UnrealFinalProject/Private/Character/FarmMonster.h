@@ -19,7 +19,7 @@ class AFarmMonster : public ACharacter
 public:
 	AFarmMonster();
 	void ApplyFrost(float Duration);
-	void AssignPlots(const TArray<TWeakObjectPtr<UPotatoHarvestComponent>>& InPlots);
+	void StartRaid(const TArray<TWeakObjectPtr<UPotatoHarvestComponent>>& InPlots, float HealthScale, float SpeedScale);
 
 	UFUNCTION(BlueprintPure, Category = "Monster")
 	float GetHealth() const { return Health; }
@@ -47,7 +47,16 @@ private:
 	bool UpdateKnockback(float DeltaSeconds);
 
 	UPROPERTY(EditDefaultsOnly, Category = "Monster", meta = (ClampMin = "1"))
-	float MaxHealth = 3.0f;
+	float MaxHealth = 6.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Monster", meta = (ClampMin = "0", ClampMax = "1", Tooltip = "밀려나는 거리의 배율. 0이면 공격도 끊기지 않는다."))
+	float PushScale = 1.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Monster", meta = (ClampMin = "0", ClampMax = "1", Tooltip = "서리에 의한 이동 속도 감소율"))
+	float FrostPenalty = .40f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Appearance")
+	TObjectPtr<UMaterialInterface> BodyColor;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Monster", meta = (Units = "cm", ClampMin = "1"))
 	float AttackRange = 86.0f;

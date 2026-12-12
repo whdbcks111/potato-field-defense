@@ -29,7 +29,7 @@ void UFarmHarvestHUD::UpdateWaveDisplay()
 		DisplayedPhaseStart = Raid->GetPhaseStart();
 		const FText Title = Raid->IsPreparing()
 			? LOCTEXT("Preparation", "준비 시간")
-			: FText::Format(LOCTEXT("Wave", "웨이브 {0}"), Raid->GetWaveNumber());
+			: FText::Format(Raid->IsBossWave() ? LOCTEXT("Boss", "보스 {0}") : LOCTEXT("Wave", "웨이브 {0}"), Raid->GetWaveNumber());
 		PhaseName->SetText(Title);
 		BannerText->SetText(Title);
 		WaveClock->SetVisibility(ESlateVisibility::HitTestInvisible);
