@@ -20,7 +20,7 @@ bool UFarmInteractionComponent::CanInteract(const APawn& Pawn, const UFarmIntera
 	}
 
 	const FVector Origin = Pawn.GetActorLocation();
-	const FVector Goal = Target.GetComponentLocation();
+	const FVector Goal = Target.GetInteractionPoint(Origin);
 	const float Range = Target.GetInteractionRange();
 	if (FVector::DistSquared2D(Origin, Goal) > FMath::Square(Range) || FMath::Abs(Origin.Z - Goal.Z) > Range)
 	{
@@ -49,7 +49,8 @@ void UFarmInteractionComponent::FindTarget(const APawn& Pawn)
 			continue;
 		}
 
-		const float Candidate = FVector::DistSquared2D(Pawn.GetActorLocation(), Target->GetComponentLocation());
+		const FVector Origin = Pawn.GetActorLocation();
+		const float Candidate = FVector::DistSquared2D(Origin, Target->GetInteractionPoint(Origin));
 		if (Candidate < Distance && CanInteract(Pawn, *Target))
 		{
 			Best = Target;

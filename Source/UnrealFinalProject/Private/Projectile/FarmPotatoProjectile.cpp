@@ -9,7 +9,8 @@
 #include "Engine/World.h"
 #include "GameFramework/DamageType.h"
 #include "GameFramework/ProjectileMovementComponent.h"
-#include "Item/FarmWeaponDefinition.h"
+#include "Item/FarmTurretDefinition.h"
+#include "Effects/FarmSeedImpact.h"
 #include "Kismet/GameplayStatics.h"
 
 AFarmPotatoProjectile::AFarmPotatoProjectile()
@@ -39,6 +40,7 @@ AFarmPotatoProjectile::AFarmPotatoProjectile()
 
 void AFarmPotatoProjectile::Launch(const UFarmWeaponDefinition& Weapon, const FVector& Direction)
 {
+	Turret = Cast<UFarmTurretDefinition>(&Weapon);
 	Damage = Weapon.Damage;
 	SplashRadius = Weapon.SplashRadius;
 	CombatEffects = Weapon.CombatEffects;
@@ -82,8 +84,19 @@ void AFarmPotatoProjectile::Impact(const FHitResult& Hit)
 	{
 		const FVector RadialDirection = (Enemy->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
 		const FVector Direction = Enemy == DirectHit || RadialDirection.IsNearlyZero() ? TravelDirection : RadialDirection;
+		if (Turret)
+		{
+			Enemy->ApplyFrost(Turret->SlowDuration);
+		}
 		UGameplayStatics::ApplyPointDamage(Enemy, Damage, Direction, Hit, GetInstigatorController(), this, UDamageType::StaticClass());
 	}
-	AFarmImpactBurst::Spawn(*GetWorld(), CombatEffects, ImpactKind, Hit.ImpactPoint);
+	if (Turret && Turret->ImpactSheet)
+	{
+		AFarmSeedImpact::Play(*GetWorld(), *Turret, Hit.ImpactPoint);
+	}
+	else
+	{
+		AFarmImpactBurst::Spawn(*GetWorld(), CombatEffects, ImpactKind, Hit.ImpactPoint);
+	}
 	Destroy();
 }

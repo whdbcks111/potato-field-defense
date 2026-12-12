@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>감자밭 포탑과 배치</title>
+<style>
+@font-face{font-family:Smile;src:url('Fonts/SchoolRoundedSmile-Bold.ttf')}
+body{background:#c0dc87;text-align:center;font:27px Smile;color:#304929}
+section{display:flex;justify-content:center;gap:25px;padding:16px}
+canvas{display:block;margin:auto}a{font-size:14px;display:none}
+figure{margin:0;padding:14px;background:#fff5d2;border:3px solid #93633a;border-radius:32px}
+footer{margin:auto;position:relative;width:510px}footer div{position:absolute;top:18px;left:72px;width:402px;display:flex;justify-content:space-between}
+</style>
+<section></section><footer><div><span>좌클릭 설치</span><span>우클릭 취소</span></div></footer>
+<script>
+function sprite(name,w,h,scale,container,draw){
+ const c=document.createElement('canvas'),x=c.getContext('2d')
+ c.width=w*scale;c.height=h*scale;c.style.width=w+'px';c.style.height=h+'px'
+ x.scale(scale,scale);x.lineJoin=x.lineCap='round'
+ const shape=(p,color,border='#583b21',width=4)=>{
+   if(typeof p==='string')p=new Path2D(p)
+   x.fillStyle=color;x.fill(p)
+   if(border){x.strokeStyle=border;x.lineWidth=width;x.stroke(p)}
+ }
+ const oval=(cx,cy,rx,ry,...rest)=>{const p=new Path2D;p.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);shape(p,...rest)}
+ draw(x,shape,oval)
+ container.append(c)
+ const a=document.createElement('a')
+ a.id=name;a.download=name+'.png';a.href=c.toDataURL();a.textContent=name
+ document.body.append(a)
+}
+const variants=[['Sprout','감자 속사','#ffda80','#fa9b5d'],['Bloom','해바라기 범위','#f99a46','#e37432'],['Frost','서리 감속','#88e6ff','#4caac2']]
+for(const [id,label,skin,pot] of variants){
+ const box=document.createElement('figure')
+ document.querySelector('section').append(box)
+ sprite('T_Icon_'+id,176,144,2,box,(c,path,oval)=>{
+  c.translate(14,0)
+  oval(78,131,53,8,'#463d5d36',null)
+  path('M26 83L36 122Q73 144 112 122L122 83Z',pot)
+  oval(74,87,53,16,pot)
+  oval(74,86,44,11,'#805637')
+  oval(74,68,37,33,skin)
+  if(id==='Bloom'){
+   for(let i=0;i<10;i++){c.save();c.translate(74,34);c.rotate(Math.PI*i/5);oval(0,18,9,13,'#ffe043','#934821',2);c.restore()}
+   oval(74,34,16,15,'#91512e','#703719',3)
+   for(const t of [-7,0,7])oval(74+t,33,2,2,'#ffd269',null)
+  }else if(id==='Frost'){
+   path('M51 44L38 16L61 25L73 3L87 26L112 15L98 45Z','#ecffff','#24729c')
+   path('M61 33L73 9L85 33L74 42Z','#6ed6ee',null)
+  }else{
+   path('M70 43L70 36Q35 37 32 11Q65 6 74 25Q85 1 116 7Q113 35 79 35L79 43Z','#b3df4e','#435923')
+  }
+  for(const s of [-1,1]){oval(74+s*15,67,3.5,5.5,'#38241b',null);oval(74+s*23,76,6,3.5,'#fd9672',null)}
+  path('M68 74Q74 82 80 74',skin,'#402515',3)
+  path('M21 85Q74 108 127 85L124 101Q74 123 24 101Z',pot)
+  path('M30 92Q56 101 71 100',pot,'#fff0ad',3)
+ })
+ box.append(label)
+}
+sprite('T_PlacementHint',510,64,2,document.querySelector('footer'),(c,path,oval)=>{
+ const p=new Path2D();p.roundRect(3,3,504,58,29);path(p,'#fff5d2','#526b37')
+ path('M254 14V50','#fff5d2','#ceba76',3)
+ for(const [t,s] of [[43,-1],[299,1]]){
+   c.save();c.translate(t,32);c.scale(s,1)
+   const m=new Path2D();m.roundRect(-14,-21,28,42,14);path(m,'#fffff5','#354c2e',3)
+   path('M0 -20Q14 -20 14 -6L14 -2H0Z','#f8c344','#354c2e',2)
+   path('M-14 -2H0V-20','#fffef1','#354c2e',2)
+   c.restore()
+ }
+})
+sprite('T_TurretRange',300,300,3,document.body,(c,path,oval)=>{
+ oval(150,150,148,148,'#92ffc633','#ffffae',2.4)
+ c.setLineDash([4,4]);oval(150,150,31,31,'#ffffed0d','#ffffff',2)
+})
+</script></html>

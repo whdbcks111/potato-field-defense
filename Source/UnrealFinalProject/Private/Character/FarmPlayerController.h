@@ -4,6 +4,8 @@
 #include "FarmPlayerController.generated.h"
 
 class UFarmHarvestHUD;
+class AFarmTurret;
+class UFarmTurretDefinition;
 class UFarmInteractionComponent;
 class UFarmWeaponDefinition;
 class UFarmWeaponInventoryComponent;
@@ -38,7 +40,19 @@ protected:
 private:
 	void StartInteraction();
 	void StopInteraction();
+	void BeginAttack();
+	void EndAttack();
 	void AttackWithWeapon();
+	void BeginPlacement(UFarmTurretDefinition& Offer);
+	void FinishPlacement(bool bConfirm);
+	void RestoreInput();
+
+	UPROPERTY(Transient)
+	TObjectPtr<AFarmTurret> Preview;
+
+	TWeakObjectPtr<AActor> PreviousView;
+	bool bAttackHeld = false;
+
 	void DisplayHarvest(int32 Amount, int32 Total, const FVector& Position);
 	void UpdateHarvestPresentation();
 	void StopHarvestPresentation();

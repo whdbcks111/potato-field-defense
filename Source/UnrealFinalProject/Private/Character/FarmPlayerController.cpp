@@ -11,6 +11,8 @@
 #include "EnhancedInputSubsystems.h"
 #include "Equipment/FarmAttachmentComponent.h"
 #include "Gameplay/FarmWeaponShopTarget.h"
+#include "Gameplay/FarmTurret.h"
+#include "Item/FarmTurretDefinition.h"
 #include "Gameplay/PotatoHarvestComponent.h"
 #include "InputAction.h"
 #include "Interaction/FarmInteractableComponent.h"
@@ -86,7 +88,9 @@ void AFarmPlayerController::SetupInputComponent()
 	}
 	if (AttackAction)
 	{
-		EnhancedInput->BindAction(AttackAction, ETriggerEvent::Started, this, &AFarmPlayerController::AttackWithWeapon);
+		EnhancedInput->BindAction(AttackAction, ETriggerEvent::Started, this, &AFarmPlayerController::BeginAttack);
+		EnhancedInput->BindAction(AttackAction, ETriggerEvent::Completed, this, &AFarmPlayerController::EndAttack);
+		EnhancedInput->BindAction(AttackAction, ETriggerEvent::Canceled, this, &AFarmPlayerController::EndAttack);
 	}
 }
 
@@ -95,6 +99,16 @@ void AFarmPlayerController::PlayerTick(float DeltaTime)
 	Super::PlayerTick(DeltaTime);
 	if (!IsLocalController())
 	{
+		return;
+	}
+
+	if (Preview)
+	{
+		Preview->UpdatePlacement(*this);
+		if (FarmHUD)
+		{
+			FarmHUD->ShowPlacement(Preview);
+		}
 		return;
 	}
 
@@ -110,6 +124,10 @@ void AFarmPlayerController::PlayerTick(float DeltaTime)
 	}
 
 	Interaction->UpdateInteraction(*this);
+	if (bAttackHeld)
+	{
+		AttackWithWeapon();
+	}
 	UpdateHarvestPresentation();
 	if (FarmHUD)
 	{
@@ -120,6 +138,8 @@ void AFarmPlayerController::PlayerTick(float DeltaTime)
 
 void AFarmPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	EndAttack();
+	FinishPlacement(false);
 	Interaction->Reset();
 	StopHarvestPresentation();
 	CloseWeaponShop();
@@ -142,6 +162,11 @@ void AFarmPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void AFarmPlayerController::StartInteraction()
 {
+	if (Preview)
+	{
+		FinishPlacement(false);
+		return;
+	}
 	if (WeaponShop)
 	{
 		return;
@@ -168,7 +193,7 @@ void AFarmPlayerController::DisplayHarvest(int32 Amount, int32 Total, const FVec
 bool AFarmPlayerController::OpenWeaponShop(UFarmWeaponShopTarget& Shop)
 {
 	const APawn* ControlledPawn = GetPawn();
-	if (!IsLocalController() || WeaponShop || !WeaponShopClass || !ControlledPawn || !Interaction->CanInteract(*ControlledPawn, Shop))
+	if (!IsLocalController() || Preview || WeaponShop || !WeaponShopClass || !ControlledPawn || !Interaction->CanInteract(*ControlledPawn, Shop))
 	{
 		return false;
 	}
@@ -179,6 +204,7 @@ bool AFarmPlayerController::OpenWeaponShop(UFarmWeaponShopTarget& Shop)
 		return false;
 	}
 
+	EndAttack();
 	ActiveShop = &Shop;
 	Interaction->Reset();
 	StopHarvestPresentation();
@@ -210,6 +236,11 @@ void AFarmPlayerController::CloseWeaponShop()
 	WeaponShop->RemoveFromParent();
 	WeaponShop = nullptr;
 	ActiveShop.Reset();
+	RestoreInput();
+}
+
+void AFarmPlayerController::RestoreInput()
+{
 	bShowMouseCursor = bCursorWasVisible || WeaponInventory->GetEquippedWeapon() != nullptr;
 	SetIgnoreMoveInput(false);
 	if (bShowMouseCursor)
@@ -234,6 +265,11 @@ void AFarmPlayerController::PurchaseOrEquipWeapon(UFarmWeaponDefinition& Weapon)
 		return;
 	}
 
+	if (auto* Offer = Cast<UFarmTurretDefinition>(&Weapon))
+	{
+		BeginPlacement(*Offer);
+		return;
+	}
 	const int32 BeforePurchase = PotatoWallet->GetPotatoCount();
 	if (!WeaponInventory->PurchaseOrEquip(Weapon, *PotatoWallet))
 	{
@@ -249,6 +285,21 @@ void AFarmPlayerController::PurchaseOrEquipWeapon(UFarmWeaponDefinition& Weapon)
 	UpdateHeldWeapon();
 }
 
+void AFarmPlayerController::BeginAttack()
+{
+	if (Preview)
+	{
+		FinishPlacement(true);
+		return;
+	}
+	bAttackHeld = !WeaponShop && !Interaction->GetHeldTarget();
+}
+
+void AFarmPlayerController::EndAttack()
+{
+	bAttackHeld = false;
+}
+
 void AFarmPlayerController::AttackWithWeapon()
 {
 	APawn* ControlledPawn = GetPawn();
@@ -261,6 +312,8 @@ void AFarmPlayerController::AttackWithWeapon()
 
 void AFarmPlayerController::HandlePawnChanged(APawn* PreviousPawn, APawn* NewPawn)
 {
+	EndAttack();
+	FinishPlacement(false);
 	Interaction->Reset();
 	StopHarvestPresentation();
 	CloseWeaponShop();

@@ -99,9 +99,27 @@ void AFarmMonster::FindPlant()
 	}
 }
 
+void AFarmMonster::ApplyFrost(float Duration)
+{
+	if (Duration > 0.0f && Health > 0.0f)
+	{
+		if (FrostUntil <= 0.0)
+		{
+			UnslowedSpeed = GetCharacterMovement()->MaxWalkSpeed;
+			GetCharacterMovement()->MaxWalkSpeed = UnslowedSpeed * 0.45f;
+		}
+		FrostUntil = FMath::Max(FrostUntil, GetWorld()->GetTimeSeconds() + Duration);
+	}
+}
+
 void AFarmMonster::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (FrostUntil > 0.0 && GetWorld()->GetTimeSeconds() >= FrostUntil)
+	{
+		GetCharacterMovement()->MaxWalkSpeed = UnslowedSpeed;
+		FrostUntil = 0.0;
+	}
 	if (Health > 0.0f)
 	{
 		HitFlash.Update(DeltaSeconds);

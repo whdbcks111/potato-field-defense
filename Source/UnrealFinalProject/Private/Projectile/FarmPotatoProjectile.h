@@ -5,6 +5,7 @@
 
 enum class EFarmImpactKind : uint8;
 class UFarmWeaponDefinition;
+class UFarmTurretDefinition;
 class UFarmCombatEffects;
 class UProjectileMovementComponent;
 class USphereComponent;
@@ -34,6 +35,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UFarmCombatEffects> CombatEffects;
+
+	UPROPERTY(Transient)
+	TObjectPtr<const UFarmTurretDefinition> Turret;
 
 	EFarmImpactKind ImpactKind{};
 	FVector TravelDirection = FVector::ZeroVector;

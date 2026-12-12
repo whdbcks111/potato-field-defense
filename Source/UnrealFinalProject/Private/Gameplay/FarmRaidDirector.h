@@ -15,6 +15,8 @@ class AFarmRaidDirector : public AActor
 public:
 	AFarmRaidDirector();
 
+	float GetFenceYaw() const { return FenceYaw; }
+	FVector2D GetFenceHalfSize() const { return FenceHalfSize; }
 	bool IsPreparing() const { return bPreparing; }
 	int32 GetWaveNumber() const { return WaveNumber; }
 	int32 GetRemainingAfterTimeout() const { return RemainingAfterTimeout; }
@@ -26,6 +28,12 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
+	UPROPERTY(EditInstanceOnly, Category = "Placement", meta = (Units = "deg", ToolTip = "울타리의 로컬 X축이 바라보는 방향"))
+	float FenceYaw = 32.0f;
+
+	UPROPERTY(EditInstanceOnly, Category = "Placement", meta = (Units = "cm", ToolTip = "맵 중심에서 울타리까지의 거리"))
+	FVector2D FenceHalfSize = FVector2D(2600.0, 2060.0);
+
 	void BeginPreparation();
 	void BeginWave();
 	void SpawnMonster();

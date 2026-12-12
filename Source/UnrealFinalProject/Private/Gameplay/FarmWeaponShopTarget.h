@@ -12,6 +12,7 @@ class UFarmWeaponShopTarget : public UFarmInteractableComponent
 
 public:
 	UFarmWeaponShopTarget();
+	virtual FVector GetInteractionPoint(const FVector& Origin) const override;
 	virtual FText GetInteractionText() const override;
 	virtual bool IsAvailable() const override;
 	virtual bool TryInteract(APlayerController& Player) override;

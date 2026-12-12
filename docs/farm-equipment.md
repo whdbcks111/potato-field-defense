@@ -35,7 +35,7 @@ Attachments->DetachMesh(TEXT("Basket"));
 ## 상태와 호출 흐름
 
 - `UFarmWeaponInventoryComponent::PurchaseOrEquip`가 보유 여부와 감자 결제를 처리한다. 현재 선택은 `GetEquippedWeapon`으로 읽는다.
-- `AFarmPlayerController`가 상점과 홀드 상태를 확인한다. `UFarmWeaponAttackComponent::GetCursorAim`으로 조준하고 `TryFire`가 발사에 성공했을 때만 재사용 대기를 시작한다. 무기를 바꿔도 진행 중인 대기는 유지한다.
+- `AFarmPlayerController`가 상점과 홀드 상태를 확인한다. `UFarmWeaponAttackComponent::GetCursorAim`으로 조준하고 `TryFire`가 발사에 성공했을 때만 재사용 대기를 시작한다. 좌클릭을 누르고 있으면 재사용 대기 후 다시 발사한다. 무기를 바꿔도 진행 중인 대기는 유지한다. 상점과 [포탑 배치](farm-turrets.md)에서는 구매나 설치 입력이 공격으로 이어지지 않는다.
 - `AFarmPotatoProjectile::Launch`가 발사 당시 피해와 연출을 보관한다. 비행 중 장비를 바꿔도 이미 발사된 감자에는 영향이 없다.
 - `AFarmImpactBurst::GetPreset`이 명중·작물 파괴·좀비 처치에 쓸 섬광, 강조선, 파편, 먼지와 지속 시간을 결정한다. 두 파티클 그룹은 같은 생성 함수를 사용한다.
 

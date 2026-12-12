@@ -8,6 +8,8 @@
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Interaction/FarmInteractableComponent.h"
+#include "Gameplay/FarmTurret.h"
+#include "Item/FarmTurretDefinition.h"
 #include "Kismet/GameplayStatics.h"
 #include "Rendering/DrawElements.h"
 #include "Sound/SoundBase.h"
@@ -260,4 +262,34 @@ void UFarmHarvestHUD::NativeDestruct()
 	}
 	Flights.Reset();
 	Super::NativeDestruct();
+}
+
+void UFarmHarvestHUD::ShowPlacement(const AFarmTurret* Preview)
+{
+	if (!RangeDisc || !PlacementHint || !PlacementIcon)
+	{
+		return;
+	}
+	PlacementHint->SetVisibility(Preview ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	FVector2D Center, Edge;
+	if (!Preview || !Preview->HasCursor() || !Project(Preview->GetPreviewPosition(), Center)
+		|| !Project(Preview->GetPreviewPosition() + FVector(Preview->GetOffer().ProjectileRange, 0, 0), Edge))
+	{
+		RangeDisc->SetVisibility(ESlateVisibility::Collapsed);
+		PlacementIcon->SetVisibility(ESlateVisibility::Collapsed);
+		return;
+	}
+	UCanvasPanelSlot* DiscSlot = CastChecked<UCanvasPanelSlot>(RangeDisc->Slot);
+	DiscSlot->SetSize(FVector2D(2.0 * (Edge - Center).Size()));
+	DiscSlot->SetPosition(Center);
+	RangeDisc->SetColorAndOpacity(Preview->CanInstall() ? FLinearColor::White : FLinearColor(1, .045f, .065f, 1));
+	RangeDisc->SetVisibility(ESlateVisibility::HitTestInvisible);
+	if (PlacementIcon->GetVisibility() == ESlateVisibility::Collapsed)
+	{
+		PlacementIcon->SetBrushFromTexture(Preview->GetOffer().Icon, false);
+		PlacementIcon->SetVisibility(ESlateVisibility::HitTestInvisible);
+	}
+	CastChecked<UCanvasPanelSlot>(PlacementIcon->Slot)->SetPosition(Center + FVector2D(0, -14));
+	PlacementIcon->SetColorAndOpacity(Preview->CanInstall()
+		? FLinearColor(1, 1, 1, .73f) : FLinearColor(1, .035f, .055f, .94f));
 }

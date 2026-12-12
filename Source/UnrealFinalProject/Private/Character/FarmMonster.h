@@ -18,6 +18,7 @@ class AFarmMonster : public ACharacter
 
 public:
 	AFarmMonster();
+	void ApplyFrost(float Duration);
 	void AssignPlots(const TArray<TWeakObjectPtr<UPotatoHarvestComponent>>& InPlots);
 
 	UFUNCTION(BlueprintPure, Category = "Monster")
@@ -88,5 +89,7 @@ private:
 	double NextAttackAt = 0.0;
 	double ImpactAt = 0.0;
 	float Health = 0.0f;
+	float UnslowedSpeed = 0.0f;
+	double FrostUntil = 0.0;
 	bool bPlayingWalk = false;
 };
