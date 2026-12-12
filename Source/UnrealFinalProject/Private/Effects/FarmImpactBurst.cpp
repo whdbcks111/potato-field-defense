@@ -62,65 +62,76 @@ void AFarmImpactBurst::Spawn(UWorld& World, const UFarmCombatEffects* Effects, E
 	}
 }
 
-void AFarmImpactBurst::Start(const UFarmCombatEffects& Effects, EFarmImpactKind Kind)
+AFarmImpactBurst::FImpactPreset AFarmImpactBurst::GetPreset(EFarmImpactKind Kind)
 {
-	FRandomStream Random(GetUniqueID());
-	const float AccentAngle = static_cast<float>(Random.FRandRange(0.0f, UE_TWO_PI));
 	switch (Kind)
 	{
 	case EFarmImpactKind::Slingshot:
-		ConfigureFlash(Effects, FLinearColor(2.5f, 1.85f, .72f), 29.0f, .13f);
-		ConfigureAccent(Effects, FLinearColor(2.7f, 1.26f, .19f), {7, 67.0f, 5.0f, .26f, true}, AccentAngle);
-		FillParticles(*Fragments, FragmentParticles, Effects, Random, FLinearColor(1.7f, .52f, .08f),
-			9, 295.0f, {25.0f, 120.0f}, {20.0f, 4.0f, 4.0f}, .31f, 80.0f);
-		FillParticles(*Puffs, PuffParticles, Effects, Random, FLinearColor(1.65f, 1.31f, .42f),
-			4, 115.0f, {90.0f, 180.0f}, {10.0f, 10.0f, 10.0f}, .25f, 0.0f);
-		SetLifeSpan(.45f);
-		break;
+		return {
+			FLinearColor(2.5f, 1.85f, .72f), 29.0f, .13f,
+			FLinearColor(2.7f, 1.26f, .19f), {7, 67.0f, 5.0f, .26f, true},
+			{FLinearColor(1.7f, .52f, .08f), 9, 295.0f, {25.0f, 120.0f}, {20.0f, 4.0f, 4.0f}, .31f, 80.0f},
+			{FLinearColor(1.65f, 1.31f, .42f), 4, 115.0f, {90.0f, 180.0f}, {10.0f, 10.0f, 10.0f}, .25f, 0.0f},
+			.45f
+		};
 	case EFarmImpactKind::Cannon:
-		ConfigureFlash(Effects, FLinearColor(3.5f, 2.2f, .88f), 56.0f, .17f);
-		ConfigureAccent(Effects, FLinearColor(2.5f, .80f, .16f), {26, 154.0f, 11.0f, .40f, false}, AccentAngle);
-		FillParticles(*Fragments, FragmentParticles, Effects, Random, FLinearColor(2.20f, .39f, .045f),
-			17, 370.0f, {95.0f, 242.0f}, {29.0f, 6.0f, 7.0f}, .42f, 170.0f);
-		FillParticles(*Puffs, PuffParticles, Effects, Random, FLinearColor(1.23f, .61f, .19f),
-			12, 224.0f, {30.0f, 136.0f}, {25.0f, 25.0f, 17.0f}, .49f, 180.0f);
-		SetLifeSpan(.70f);
-		break;
+		return {
+			FLinearColor(3.5f, 2.2f, .88f), 56.0f, .17f,
+			FLinearColor(2.5f, .80f, .16f), {26, 154.0f, 11.0f, .40f, false},
+			{FLinearColor(2.20f, .39f, .045f), 17, 370.0f, {95.0f, 242.0f}, {29.0f, 6.0f, 7.0f}, .42f, 170.0f},
+			{FLinearColor(1.23f, .61f, .19f), 12, 224.0f, {30.0f, 136.0f}, {25.0f, 25.0f, 17.0f}, .49f, 180.0f},
+			.70f
+		};
 	case EFarmImpactKind::CropBreak:
-		ConfigureFlash(Effects, FLinearColor(1.32f, 1.10f, .48f), 41.0f, .17f);
-		FillParticles(*Fragments, FragmentParticles, Effects, Random, FLinearColor(.27f, .86f, .08f),
-			13, 171.0f, {185.0f, 355.0f}, {25.0f, 12.0f, 4.0f}, .59f, 780.0f);
-		FillParticles(*Puffs, PuffParticles, Effects, Random, FLinearColor(.54f, .22f, .065f),
-			11, 210.0f, {73.0f, 148.0f}, {23.0f, 21.0f, 13.0f}, .51f, 380.0f);
-		SetLifeSpan(.66f);
-		break;
+		return {
+			FLinearColor(1.32f, 1.10f, .48f), 41.0f, .17f,
+			FLinearColor::Transparent, {},
+			{FLinearColor(.27f, .86f, .08f), 13, 171.0f, {185.0f, 355.0f}, {25.0f, 12.0f, 4.0f}, .59f, 780.0f},
+			{FLinearColor(.54f, .22f, .065f), 11, 210.0f, {73.0f, 148.0f}, {23.0f, 21.0f, 13.0f}, .51f, 380.0f},
+			.66f
+		};
 	case EFarmImpactKind::ZombieDefeat:
-		ConfigureFlash(Effects, FLinearColor(2.10f, 1.78f, 3.0f), 68.0f, .16f);
-		ConfigureAccent(Effects, FLinearColor(1.61f, .68f, 2.5f), {16, 128.0f, 8.0f, .36f, false}, AccentAngle);
-		FillParticles(*Fragments, FragmentParticles, Effects, Random, FLinearColor(.76f, .10f, 1.12f),
-			21, 355.0f, {-70.0f, 245.0f}, {23.0f, 13.0f, 8.0f}, .57f, 750.0f);
-		FillParticles(*Puffs, PuffParticles, Effects, Random, FLinearColor(1.25f, .97f, 1.47f),
-			9, 163.0f, {40.0f, 130.0f}, {30.0f, 26.0f, 24.0f}, .44f, 280.0f);
-		SetLifeSpan(.67f);
-		break;
+		return {
+			FLinearColor(2.10f, 1.78f, 3.0f), 68.0f, .16f,
+			FLinearColor(1.61f, .68f, 2.5f), {16, 128.0f, 8.0f, .36f, false},
+			{FLinearColor(.76f, .10f, 1.12f), 21, 355.0f, {-70.0f, 245.0f}, {23.0f, 13.0f, 8.0f}, .57f, 750.0f},
+			{FLinearColor(1.25f, .97f, 1.47f), 9, 163.0f, {40.0f, 130.0f}, {30.0f, 26.0f, 24.0f}, .44f, 280.0f},
+			.67f
+		};
 	}
+	checkNoEntry();
+	return {};
+}
+
+void AFarmImpactBurst::Start(const UFarmCombatEffects& Effects, EFarmImpactKind Kind)
+{
+	const FImpactPreset Preset = GetPreset(Kind);
+	FRandomStream Random(GetUniqueID());
+	const float AccentAngle = static_cast<float>(Random.FRandRange(0.0f, UE_TWO_PI));
+	ConfigureFlash(Effects, Preset.FlashColor, Preset.FlashDiameter, Preset.FlashTime);
+	if (Preset.Shape.Count > 0)
+	{
+		ConfigureAccent(Effects, Preset.AccentColor, Preset.Shape, AccentAngle);
+	}
+	FillParticles(*Fragments, FragmentParticles, Effects, Random, Preset.Fragments);
+	FillParticles(*Puffs, PuffParticles, Effects, Random, Preset.Puffs);
+	SetLifeSpan(Preset.Duration);
 }
 
 void AFarmImpactBurst::FillParticles(UInstancedStaticMeshComponent& Mesh, TArray<FParticle>& Particles,
-	const UFarmCombatEffects& Effects, FRandomStream& Random, const FLinearColor& Color, int32 Count, float Speed,
-	const FVector2f& Lift, const FVector& Size, float Lifetime, float SpinSpeed)
+	const UFarmCombatEffects& Effects, FRandomStream& Random, const FParticleSettings& Settings)
 {
-	TintMesh(Mesh, Effects, Color);
-	Particles.Reserve(Count);
-	for (int32 Index = 0; Index < Count; ++Index)
+	TintMesh(Mesh, Effects, Settings.Color);
+	Particles.Reserve(Settings.Count);
+	for (int32 Index = 0; Index < Settings.Count; ++Index)
 	{
-		const float Angle = UE_TWO_PI * (Index + Random.FRand()) / Count;
-		const float TravelSpeed = Random.FRandRange(.55f, 1.2f) * Speed;
-		const FVector Velocity(FMath::Cos(Angle) * TravelSpeed, FMath::Sin(Angle) * TravelSpeed, Random.FRandRange(Lift.X, Lift.Y));
-		const FVector Scale = Size * (Random.FRandRange(.62f, 1.22f) / 100.0f);
+		const float Angle = UE_TWO_PI * (Index + Random.FRand()) / Settings.Count;
+		const float TravelSpeed = Random.FRandRange(.55f, 1.2f) * Settings.Speed;
+		const FVector Velocity(FMath::Cos(Angle) * TravelSpeed, FMath::Sin(Angle) * TravelSpeed, Random.FRandRange(Settings.Lift.X, Settings.Lift.Y));
+		const FVector Scale = Settings.Size * (Random.FRandRange(.62f, 1.22f) / 100.0f);
 		const FVector Origin = Velocity.GetSafeNormal() * Random.FRandRange(5.0f, 18.0f);
-		const float ParticleLifetime = Lifetime * static_cast<float>(Random.FRandRange(.72f, 1.12f));
-		Particles.Add({Origin, Velocity, Scale, Random.VRand() * SpinSpeed, ParticleLifetime});
+		const float ParticleLifetime = Settings.Lifetime * static_cast<float>(Random.FRandRange(.72f, 1.12f));
+		Particles.Add({Origin, Velocity, Scale, Random.VRand() * Settings.SpinSpeed, ParticleLifetime});
 		Mesh.AddInstance(FTransform(Velocity.Rotation(), Origin, Scale));
 	}
 }

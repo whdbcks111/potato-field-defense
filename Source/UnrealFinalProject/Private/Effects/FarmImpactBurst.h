@@ -46,10 +46,33 @@ private:
 		bool bSpokes = false;
 	};
 
+	struct FParticleSettings
+	{
+		FLinearColor Color;
+		int32 Count;
+		float Speed;
+		FVector2f Lift;
+		FVector Size;
+		float Lifetime;
+		float SpinSpeed;
+	};
+
+	struct FImpactPreset
+	{
+		FLinearColor FlashColor;
+		float FlashDiameter;
+		float FlashTime;
+		FLinearColor AccentColor;
+		FRadialAccent Shape;
+		FParticleSettings Fragments;
+		FParticleSettings Puffs;
+		float Duration;
+	};
+
+	static FImpactPreset GetPreset(EFarmImpactKind Kind);
 	void Start(const UFarmCombatEffects& Effects, EFarmImpactKind Kind);
 	void FillParticles(UInstancedStaticMeshComponent& Mesh, TArray<FParticle>& Particles, const UFarmCombatEffects& Effects,
-		FRandomStream& Random, const FLinearColor& Color, int32 Count, float Speed, const FVector2f& Lift,
-		const FVector& Size, float Lifetime, float SpinSpeed);
+		FRandomStream& Random, const FParticleSettings& Settings);
 	void UpdateParticles(UInstancedStaticMeshComponent& Mesh, const TArray<FParticle>& Particles);
 	void ConfigureFlash(const UFarmCombatEffects& Effects, const FLinearColor& Color, float Diameter, float Duration);
 	void ConfigureAccent(const UFarmCombatEffects& Effects, const FLinearColor& Color, const FRadialAccent& Shape, float Angle);
