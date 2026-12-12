@@ -7,6 +7,14 @@ class UStaticMesh;
 class UTexture2D;
 class UFarmCombatEffects;
 
+UENUM(BlueprintType)
+enum class EFarmWeaponImpact : uint8
+{
+	ByRadius,
+	GoldSparks,
+	OrangeRing
+};
+
 UCLASS(BlueprintType)
 class UFarmWeaponDefinition : public UDataAsset
 {
@@ -24,6 +32,15 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Weapon")
 	TObjectPtr<UStaticMesh> HeldMesh;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Weapon", meta = (ToolTip = "장착할 소켓 또는 본 이름"))
+	FName GripSocket = TEXT("hand_r");
+
+	UPROPERTY(EditDefaultsOnly, Category = "Weapon", meta = (Units = "cm"))
+	FVector GripOffset = FVector::ZeroVector;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Weapon", meta = (ClampMin = "0.01", ToolTip = "본 크기를 상속하지 않는 월드 배율"))
+	float GripScale = 1.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Weapon")
 	FRotator GripRotation = FRotator::ZeroRotator;
@@ -48,6 +65,9 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (ClampMin = "0.1"))
 	float ProjectileScale = 1.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Combat Effects", meta = (ToolTip = "기본값은 기존 무기의 피해 범위에 맞춰 효과를 선택한다"))
+	EFarmWeaponImpact ImpactStyle = EFarmWeaponImpact::ByRadius;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Combat Effects")
 	TObjectPtr<UFarmCombatEffects> CombatEffects;

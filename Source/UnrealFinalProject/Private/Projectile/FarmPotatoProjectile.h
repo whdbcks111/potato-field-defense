@@ -3,6 +3,7 @@
 #include "GameFramework/Actor.h"
 #include "FarmPotatoProjectile.generated.h"
 
+enum class EFarmImpactKind : uint8;
 class UFarmWeaponDefinition;
 class UFarmCombatEffects;
 class UProjectileMovementComponent;
@@ -34,6 +35,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UFarmCombatEffects> CombatEffects;
 
+	EFarmImpactKind ImpactKind{};
 	FVector TravelDirection = FVector::ZeroVector;
 	float Damage = 0.0f;
 	float SplashRadius = 0.0f;

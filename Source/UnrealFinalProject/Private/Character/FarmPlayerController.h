@@ -12,7 +12,8 @@ class UFarmWeaponShopTarget;
 class UAnimMontage;
 class USkeletalMeshComponent;
 class UStaticMesh;
-class UStaticMeshComponent;
+class UFarmAttachmentComponent;
+class UFarmWeaponAttackComponent;
 class UInputAction;
 class UInputMappingContext;
 class UPotatoWalletComponent;
@@ -42,7 +43,9 @@ private:
 	void UpdateHarvestPresentation();
 	void StopHarvestPresentation();
 	void UpdateHeldWeapon();
-	void ClearHeldWeapon();
+
+	UFUNCTION()
+	void HandlePawnChanged(APawn* PreviousPawn, APawn* NewPawn);
 
 	UPROPERTY(EditDefaultsOnly, Category = "Farm|Input")
 	TObjectPtr<UInputAction> InteractionAction;
@@ -80,15 +83,13 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UFarmWeaponShop> WeaponShop;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UStaticMeshComponent> HeldWeapon;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Farm", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UFarmAttachmentComponent> Attachments;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UStaticMeshComponent> HarvestHoe;
+	UPROPERTY(VisibleAnywhere, Category = "Farm")
+	TObjectPtr<UFarmWeaponAttackComponent> WeaponAttack;
 
-	TWeakObjectPtr<USkeletalMeshComponent> HarvestingMesh;
+	TWeakObjectPtr<USkeletalMeshComponent> PlayerMesh;
 	TWeakObjectPtr<UFarmWeaponShopTarget> ActiveShop;
-	TWeakObjectPtr<APawn> WeaponPawn;
-	double NextAllowedAttack = 0.0;
 	bool bCursorWasVisible = false;
 };

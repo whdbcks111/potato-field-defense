@@ -2,14 +2,14 @@
 
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
-#include "Character/FarmSweetPotatoZombie.h"
-#include "Components/CapsuleComponent.h"
+#include "Combat/FarmWeaponAttackComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "Equipment/FarmAttachmentComponent.h"
 #include "Gameplay/FarmWeaponShopTarget.h"
 #include "Gameplay/PotatoHarvestComponent.h"
 #include "InputAction.h"
@@ -19,18 +19,21 @@
 #include "Inventory/PotatoWalletComponent.h"
 #include "Item/FarmWeaponDefinition.h"
 #include "Math/RotationMatrix.h"
-#include "Projectile/FarmPotatoProjectile.h"
 #include "UI/FarmHarvestHUD.h"
 #include "UI/FarmWeaponShop.h"
 
 namespace
 {
+	const FName WeaponSlot(TEXT("Weapon"));
+	const FName HoeSlot(TEXT("HarvestTool"));
 	const FName RightHand(TEXT("hand_r"));
 	const FName LeftHand(TEXT("hand_l"));
 }
 
 AFarmPlayerController::AFarmPlayerController()
 {
+	Attachments = CreateDefaultSubobject<UFarmAttachmentComponent>(TEXT("FarmAttachments"));
+	WeaponAttack = CreateDefaultSubobject<UFarmWeaponAttackComponent>(TEXT("FarmWeaponAttack"));
 	Interaction = CreateDefaultSubobject<UFarmInteractionComponent>(TEXT("FarmInteraction"));
 	PotatoWallet = CreateDefaultSubobject<UPotatoWalletComponent>(TEXT("PotatoWallet"));
 	WeaponInventory = CreateDefaultSubobject<UFarmWeaponInventoryComponent>(TEXT("WeaponInventory"));
@@ -43,6 +46,9 @@ void AFarmPlayerController::BeginPlay()
 	{
 		return;
 	}
+
+	OnPossessedPawnChanged.AddDynamic(this, &AFarmPlayerController::HandlePawnChanged);
+	HandlePawnChanged(nullptr, GetPawn());
 
 	if (auto* EnhancedInput = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 	{
@@ -105,10 +111,6 @@ void AFarmPlayerController::PlayerTick(float DeltaTime)
 
 	Interaction->UpdateInteraction(*this);
 	UpdateHarvestPresentation();
-	if (WeaponPawn.Get() != GetPawn())
-	{
-		UpdateHeldWeapon();
-	}
 	if (FarmHUD)
 	{
 		const UFarmInteractableComponent* Target = Interaction->GetFocusedTarget();
@@ -121,7 +123,7 @@ void AFarmPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Interaction->Reset();
 	StopHarvestPresentation();
 	CloseWeaponShop();
-	ClearHeldWeapon();
+	OnPossessedPawnChanged.RemoveDynamic(this, &AFarmPlayerController::HandlePawnChanged);
 	PotatoWallet->OnPotatoesHarvested.RemoveAll(this);
 	if (FarmHUD)
 	{
@@ -251,170 +253,99 @@ void AFarmPlayerController::AttackWithWeapon()
 {
 	APawn* ControlledPawn = GetPawn();
 	const UFarmWeaponDefinition* Weapon = WeaponInventory->GetEquippedWeapon();
-	const double Now = GetWorld()->GetTimeSeconds();
-	if (!ControlledPawn || !Weapon || !Weapon->ProjectileMesh || WeaponShop || Interaction->GetHeldTarget() || Now < NextAllowedAttack)
+	if (ControlledPawn && Weapon && !WeaponShop && !Interaction->GetHeldTarget())
 	{
-		return;
-	}
-
-	FVector Direction = ControlledPawn->GetActorForwardVector().GetSafeNormal2D();
-	FVector RayOrigin;
-	FVector RayDirection;
-	if (DeprojectMousePositionToWorld(RayOrigin, RayDirection) && RayDirection.Z < -UE_KINDA_SMALL_NUMBER)
-	{
-		const UCapsuleComponent* Capsule = ControlledPawn->FindComponentByClass<UCapsuleComponent>();
-		const float GroundZ = ControlledPawn->GetActorLocation().Z - (Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 0.0f);
-		const double Distance = (GroundZ - RayOrigin.Z) / RayDirection.Z;
-		FVector AimPoint = RayOrigin + RayDirection * Distance;
-		FHitResult CursorHit;
-		const FCollisionQueryParams Params(SCENE_QUERY_STAT(FarmAim), false, ControlledPawn);
-		GetWorld()->SweepSingleByObjectType(CursorHit, RayOrigin, RayOrigin + RayDirection * 6000.0, FQuat::Identity,
-			FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(14.0f), Params);
-		if (const AFarmSweetPotatoZombie* Enemy = Cast<AFarmSweetPotatoZombie>(CursorHit.GetActor()))
-		{
-			AimPoint = Enemy->GetActorLocation();
-		}
-		const FVector TowardMouse = AimPoint - ControlledPawn->GetActorLocation();
-		if (Distance > 0.0 && TowardMouse.SizeSquared2D() > FMath::Square(24.0f))
-		{
-			Direction = TowardMouse.GetSafeNormal2D();
-		}
-	}
-
-	ControlledPawn->SetActorRotation(Direction.Rotation());
-	const FVector Start = ControlledPawn->GetActorLocation() + Direction * 42.0f + FVector(0, 0, 8);
-	FActorSpawnParameters Spawn;
-	Spawn.Owner = ControlledPawn;
-	Spawn.Instigator = ControlledPawn;
-	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	if (AFarmPotatoProjectile* Shot = GetWorld()->SpawnActor<AFarmPotatoProjectile>(Start, Direction.Rotation(), Spawn))
-	{
-		Shot->Launch(*Weapon, Direction);
-		NextAllowedAttack = Now + Weapon->AttackInterval;
+		WeaponAttack->TryFire(*ControlledPawn, *Weapon, UFarmWeaponAttackComponent::GetCursorAim(*this, *ControlledPawn));
 	}
 }
 
-void AFarmPlayerController::ClearHeldWeapon()
+void AFarmPlayerController::HandlePawnChanged(APawn* PreviousPawn, APawn* NewPawn)
 {
-	if (HeldWeapon)
-	{
-		HeldWeapon->DestroyComponent();
-		HeldWeapon = nullptr;
-	}
-	WeaponPawn.Reset();
+	Interaction->Reset();
+	StopHarvestPresentation();
+	CloseWeaponShop();
+	Attachments->ClearAttachments();
+	PlayerMesh = NewPawn ? NewPawn->FindComponentByClass<USkeletalMeshComponent>() : nullptr;
+	UpdateHeldWeapon();
 }
 
 void AFarmPlayerController::UpdateHeldWeapon()
 {
-	ClearHeldWeapon();
-	APawn* ControlledPawn = GetPawn();
-	WeaponPawn = ControlledPawn;
 	const UFarmWeaponDefinition* Weapon = WeaponInventory->GetEquippedWeapon();
-	if (!ControlledPawn || !Weapon || !Weapon->HeldMesh)
+	if (!Weapon || !Attachments->AttachMesh(WeaponSlot, PlayerMesh.Get(), Weapon->GripSocket, Weapon->HeldMesh,
+		FTransform(Weapon->GripRotation, Weapon->GripOffset, FVector(Weapon->GripScale))))
 	{
+		Attachments->DetachMesh(WeaponSlot);
 		return;
 	}
-
-	USkeletalMeshComponent* Mesh = ControlledPawn->FindComponentByClass<USkeletalMeshComponent>();
-	if (!Mesh || !Mesh->DoesSocketExist(RightHand))
-	{
-		return;
-	}
-
-	HeldWeapon = NewObject<UStaticMeshComponent>(ControlledPawn, NAME_None, RF_Transient);
-	HeldWeapon->SetMobility(EComponentMobility::Movable);
-	HeldWeapon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	HeldWeapon->SetCanEverAffectNavigation(false);
-	HeldWeapon->SetStaticMesh(Weapon->HeldMesh);
-	HeldWeapon->SetupAttachment(Mesh, RightHand);
-	// 손의 위치와 방향을 따르면서 무기의 월드 크기를 유지한다.
-	HeldWeapon->SetAbsolute(false, false, true);
-	HeldWeapon->SetRelativeRotation(Weapon->GripRotation);
-	HeldWeapon->SetVisibility(!HarvestHoe);
-	HeldWeapon->RegisterComponent();
+	Attachments->SetSlotVisible(WeaponSlot, !Attachments->GetAttachedMesh(HoeSlot));
 }
 
 void AFarmPlayerController::UpdateHarvestPresentation()
 {
 	const auto* Target = Cast<UPotatoPlantTarget>(Interaction->GetHeldTarget());
 	APawn* ControlledPawn = GetPawn();
-	if (!Target || !ControlledPawn)
+	USkeletalMeshComponent* Mesh = PlayerMesh.Get();
+	UStaticMeshComponent* Hoe = Attachments->GetAttachedMesh(HoeSlot);
+	if (!Target || !ControlledPawn || !Mesh)
 	{
-		if (HarvestingMesh.IsValid() || HarvestHoe)
+		if (Hoe)
 		{
 			StopHarvestPresentation();
 		}
 		return;
 	}
 
-	USkeletalMeshComponent* Mesh = HarvestingMesh.Get();
-	if (!Mesh)
+	if (!Hoe)
 	{
-		Mesh = ControlledPawn->FindComponentByClass<USkeletalMeshComponent>();
-		if (!Mesh || !Mesh->GetAnimInstance() || !HarvestMontage || !HarvestHoeMesh)
+		UAnimInstance* Anim = Mesh->GetAnimInstance();
+		if (!Anim || !HarvestMontage || !HarvestHoeMesh || Target->GetHoldDuration() <= 0.0f)
 		{
 			return;
 		}
 
+		Hoe = Attachments->AttachMesh(HoeSlot, Mesh, RightHand, HarvestHoeMesh,
+			FTransform(FQuat::Identity, FVector::ZeroVector, FVector(.62)));
+		if (!Hoe)
+		{
+			return;
+		}
+		const float PlayRate = HarvestMontage->GetPlayLength() / Target->GetHoldDuration();
+		if (Anim->Montage_Play(HarvestMontage, PlayRate) <= 0.0f)
+		{
+			Attachments->DetachMesh(HoeSlot);
+			return;
+		}
+		Attachments->SetSlotVisible(WeaponSlot, false);
 		const FVector TowardCrop = (Target->GetComponentLocation() - ControlledPawn->GetActorLocation()).GetSafeNormal2D();
 		if (!TowardCrop.IsNearlyZero())
 		{
 			ControlledPawn->SetActorRotation(FRotator(0, TowardCrop.Rotation().Yaw, 0));
 		}
-
-		UAnimInstance* Anim = Mesh->GetAnimInstance();
-		const float PlayRate = HarvestMontage->GetPlayLength() / Target->GetHoldDuration();
-		if (Anim->Montage_Play(HarvestMontage, PlayRate) <= 0.0f)
-		{
-			return;
-		}
-
-		HarvestingMesh = Mesh;
-		HarvestHoe = NewObject<UStaticMeshComponent>(ControlledPawn, NAME_None, RF_Transient);
-		HarvestHoe->SetMobility(EComponentMobility::Movable);
-		HarvestHoe->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		HarvestHoe->SetCanEverAffectNavigation(false);
-		HarvestHoe->SetStaticMesh(HarvestHoeMesh);
-		HarvestHoe->SetupAttachment(Mesh, RightHand);
-		// 손 본의 스케일을 상속하면 애니메이션 중 호미가 카메라 앞을 가릴 수 있다.
-		HarvestHoe->SetAbsolute(false, false, true);
-		HarvestHoe->SetRelativeScale3D(FVector(.62));
-		HarvestHoe->RegisterComponent();
-		if (HeldWeapon)
-		{
-			HeldWeapon->SetVisibility(false);
-		}
 	}
 
-	if (HarvestHoe)
-	{
-		const FVector Grip = Mesh->GetSocketLocation(RightHand);
-		const FVector Guide = Mesh->GetSocketLocation(LeftHand);
-		const FVector Forward = ControlledPawn->GetActorForwardVector();
-		const FVector AimDown = (Forward * .85f - FVector::UpVector).GetSafeNormal();
-		const FVector GripAxis = (Guide - Grip).GetSafeNormal();
-		const FVector HoeAxis = (AimDown + .55f * GripAxis).GetSafeNormal();
-		HarvestHoe->SetWorldRotation(FRotationMatrix::MakeFromZX(HoeAxis, Forward).Rotator());
-	}
+	const FVector Grip = Mesh->GetSocketLocation(RightHand);
+	const FVector Guide = Mesh->GetSocketLocation(LeftHand);
+	const FVector Forward = ControlledPawn->GetActorForwardVector();
+	const FVector AimDown = (Forward * .85f - FVector::UpVector).GetSafeNormal();
+	const FVector GripAxis = (Guide - Grip).GetSafeNormal();
+	const FVector HoeAxis = (AimDown + .55f * GripAxis).GetSafeNormal();
+	Hoe->SetWorldRotation(FRotationMatrix::MakeFromZX(HoeAxis, Forward).Rotator());
 }
 
 void AFarmPlayerController::StopHarvestPresentation()
 {
-	if (USkeletalMeshComponent* Mesh = HarvestingMesh.Get())
+	if (!Attachments->GetAttachedMesh(HoeSlot))
+	{
+		return;
+	}
+	if (USkeletalMeshComponent* Mesh = PlayerMesh.Get())
 	{
 		if (UAnimInstance* Anim = Mesh->GetAnimInstance())
 		{
 			Anim->Montage_Stop(.12f, HarvestMontage);
 		}
 	}
-	HarvestingMesh.Reset();
-	if (HarvestHoe)
-	{
-		HarvestHoe->DestroyComponent();
-		HarvestHoe = nullptr;
-		if (HeldWeapon)
-		{
-			HeldWeapon->SetVisibility(true);
-		}
-	}
+	Attachments->DetachMesh(HoeSlot);
+	Attachments->SetSlotVisible(WeaponSlot, true);
 }

@@ -42,6 +42,9 @@ void AFarmPotatoProjectile::Launch(const UFarmWeaponDefinition& Weapon, const FV
 	Damage = Weapon.Damage;
 	SplashRadius = Weapon.SplashRadius;
 	CombatEffects = Weapon.CombatEffects;
+	const bool bUseRing = Weapon.ImpactStyle == EFarmWeaponImpact::OrangeRing
+		|| (Weapon.ImpactStyle == EFarmWeaponImpact::ByRadius && SplashRadius > 0.0f);
+	ImpactKind = bUseRing ? EFarmImpactKind::Cannon : EFarmImpactKind::Slingshot;
 	TravelDirection = Direction;
 	Collision->IgnoreActorWhenMoving(GetOwner(), true);
 	Collision->SetSphereRadius(6.0f * Weapon.ProjectileScale);
@@ -81,7 +84,6 @@ void AFarmPotatoProjectile::Impact(const FHitResult& Hit)
 		const FVector Direction = Enemy == DirectHit || RadialDirection.IsNearlyZero() ? TravelDirection : RadialDirection;
 		UGameplayStatics::ApplyPointDamage(Enemy, Damage, Direction, Hit, GetInstigatorController(), this, UDamageType::StaticClass());
 	}
-	const EFarmImpactKind Burst = SplashRadius > 0.0f ? EFarmImpactKind::Cannon : EFarmImpactKind::Slingshot;
-	AFarmImpactBurst::Spawn(*GetWorld(), CombatEffects, Burst, Hit.ImpactPoint);
+	AFarmImpactBurst::Spawn(*GetWorld(), CombatEffects, ImpactKind, Hit.ImpactPoint);
 	Destroy();
 }
