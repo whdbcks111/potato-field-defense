@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>감자밭 웨이브 알림</title>
+<style>
+@font-face{font-family:SchoolSmile;src:url('Fonts/SchoolRoundedSmile-Bold.ttf') format('truetype');font-weight:700}
+body{background:#bcd783;color:#314629;font:18px system-ui;margin:24px;text-align:center}
+section{display:grid;place-items:center;position:relative;margin:0 auto 24px}
+.clock{width:342px;height:70px}.ribbon{width:570px;height:184px}
+canvas{width:100%;height:100%}b{position:absolute;font:700 28px/1 SchoolSmile;white-space:nowrap;transform:translate(-50%,-50%)}
+.clock b{left:132px;top:33px}.clock b+b{left:264px;font-size:33px}
+.ribbon b{left:287px;top:97px;font-size:69px;color:#fffee5;-webkit-text-stroke:12px #2b5029;paint-order:stroke fill}
+a{margin:16px;color:inherit}
+</style>
+<section class="clock"><canvas width="1026" height="210"></canvas><b>웨이브 1</b><b>00:30</b></section>
+<section class="ribbon"><canvas width="1710" height="552"></canvas><b>웨이브 1</b></section>
+<script>
+function sprite(which,name,draw){
+  const canvas=document.querySelector(which+' canvas'),c=canvas.getContext('2d')
+  c.scale(3,3)
+  c.lineJoin=c.lineCap='round'
+  const path=(d,fill,stroke,width=2)=>{
+    const p=new Path2D(d)
+    if(fill){c.fillStyle=fill;c.fill(p)}
+    if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke(p)}
+  }
+  const gradient=(y1,y2,a,b)=>{
+    const g=c.createLinearGradient(0,y1,0,y2)
+    g.addColorStop(0,a);g.addColorStop(1,b)
+    return g
+  }
+  draw(path,gradient,c)
+  const a=document.createElement('a')
+  a.id=name
+  a.download=a.textContent=name+'.png'
+  a.href=canvas.toDataURL()
+  document.body.appendChild(a)
+}
+sprite('.clock','T_WaveClock',(path,grad,c)=>{
+  const pill=(x,y,w,h,r,fill,stroke,line)=>{
+    c.beginPath();c.roundRect(x,y,w,h,r)
+    c.fillStyle=fill;c.fill()
+    if(stroke){c.strokeStyle=stroke;c.lineWidth=line;c.stroke()}
+  }
+  pill(3,6,336,63,32,'#472f1480')
+  pill(2,2,338,62,31,'#ffe29c','#694827',3)
+  pill(6,5,330,55,28,grad(6,60,'#fffdeb','#fae8ab'),'#ffffdb',3)
+  path('M201 16V51',null,'#ecc16b',4)
+  path('M32 36 Q12 34 16 20 Q31 17 35 31 M33 39 Q20 34 16 46 Q28 54 35 43 M59 41 Q69 36 75 44 Q70 55 57 50','#8cc556','#375925',2)
+  pill(39,7,12,9,4,'#86bf5a','#344630',2)
+  pill(22,12,45,45,23,'#efb45c','#344630',2.6)
+  pill(26,16,37,37,19,'#fffbea','#80552a',1.5)
+  path('M44 18v2 M44 49v2 M28 35h2 M59 35h2',null,'#7c612f',2)
+  path('M44 24v11h10',null,'#35502a',4)
+})
+sprite('.ribbon','T_WaveRibbon',(path,grad,c)=>{
+  const line='#3d6027',gold='#ffed9e'
+  for(const side of [1,-1]){
+    c.save()
+    if(side<0){c.translate(570,0);c.scale(-1,1)}
+    path('M111 77Q60 70 6 91L44 123L20 170Q72 155 123 166L141 122Z',grad(80,168,'#94bf54','#608e3c'),line,4)
+    path('M12 91Q54 78 103 81M27 165Q73 152 112 161',null,gold,6)
+    path('M79 146Q78 173 122 166L140 139Z','#53692c',line,3)
+    c.restore()
+  }
+  const body='M68 72 Q61 49 95 47 Q285 33 475 47 Q509 49 502 72 L491 157 Q484 147 461 149 Q285 158 109 149 Q86 147 79 157Z'
+  path(body,grad(40,154,'#acda77','#84b956'),line,10)
+  path(body,grad(40,154,'#acda77','#84b956'),gold,6)
+  for(const side of [1,-1]){
+    c.save();c.translate(285,0);c.scale(side,1)
+    path('M0 50Q4 6 58 12Q61 47 8 46L4 56Z','#9ed644','#355427',3)
+    path('M2 47Q22 31 42 23',null,'#62912a',3)
+    for(const [x,y,r] of [[91,19,15],[125,31,10]]){
+      c.save();c.translate(x,y);c.scale(r/15,r/15)
+      path('M0 -15Q3 -3 15 0Q3 3 0 15Q-3 3 -15 0Q-3 -3 0 -15Z','#ffec87',line,3)
+      c.restore()
+    }
+    c.restore()
+  }
+})
+</script>
+</html>

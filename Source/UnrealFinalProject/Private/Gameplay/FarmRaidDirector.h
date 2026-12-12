@@ -15,11 +15,18 @@ class AFarmRaidDirector : public AActor
 public:
 	AFarmRaidDirector();
 
+	bool IsPreparing() const { return bPreparing; }
+	int32 GetWaveNumber() const { return WaveNumber; }
+	double GetPhaseStart() const { return PhaseStart; }
+	double GetPhaseEnd() const { return PhaseEnd; }
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
+	void BeginPreparation();
+	void BeginWave();
 	void SpawnMonster();
 
 	UPROPERTY(EditAnywhere, Category = "Raid", meta = (DisplayName = "Default Monster", Tooltip = "등장 순서가 비어 있을 때 소환하는 기본 몬스터"))
@@ -37,6 +44,12 @@ private:
 	UPROPERTY(EditAnywhere, Category = "Raid", meta = (Units = "s", ClampMin = "0"))
 	float FirstWaveDelay = 45.0f;
 
+	UPROPERTY(EditAnywhere, Category = "Raid", meta = (Units = "s", ClampMin = "1", Tooltip = "웨이브 사이에 몬스터가 나오지 않는 시간"))
+	float PreparationDuration = 20.0f;
+
+	UPROPERTY(EditAnywhere, Category = "Raid", meta = (Units = "s", ClampMin = "1", Tooltip = "한 웨이브의 제한 시간. 시간이 지나면 남아 있는 몬스터가 물러난다."))
+	float WaveDuration = 30.0f;
+
 	UPROPERTY(EditAnywhere, Category = "Raid", meta = (Units = "s", ClampMin = "0.1"))
 	float SpawnInterval = 4.0f;
 
@@ -44,6 +57,12 @@ private:
 	int32 ZombieCount = 5;
 
 	TArray<TWeakObjectPtr<UPotatoHarvestComponent>> Plots;
+	TArray<TWeakObjectPtr<AFarmMonster>> WaveMonsters;
+	FTimerHandle PhaseTimer;
 	FTimerHandle SpawnTimer;
+	double PhaseStart = 0.0;
+	double PhaseEnd = 0.0;
+	int32 WaveNumber = 0;
+	bool bPreparing = false;
 	int32 SpawnedCount = 0;
 };

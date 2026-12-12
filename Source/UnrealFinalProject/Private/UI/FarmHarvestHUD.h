@@ -53,12 +53,34 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "Monster Alerts", meta = (ClampMin = "24", ClampMax = "128", Tooltip = "꼬리 여백을 포함한 말풍선 크기"))
 	float AlertSize = 80.0f;
 
+	void UpdateWaveDisplay();
 	void UpdateCounter(int32 Count);
 	void TickFlights(float DeltaTime);
 	void FinishFlight(const FPotatoFlight& Flight);
 	void AnimateFlight(FPotatoFlight& Flight, UImage& Icon, float Age, const FVector2D& Destination);
 	FVector2D GetCounterDestination() const;
 	bool Project(const FVector& WorldPosition, FVector2D& OutPosition) const;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCanvasPanel> WaveClock;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> PhaseName;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> PhaseTime;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCanvasPanel> WaveBanner;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> BannerText;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Waves", meta = (Units = "s", ClampMin = "0.5", ToolTip = "단계가 시작될 때 중앙 제목을 보여 주는 시간"))
+	float BannerDuration = 1.7f;
+
+	double DisplayedPhaseStart = -1.0;
+	int32 DisplayedSeconds = -1;
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UCanvasPanel> FlightLayer;

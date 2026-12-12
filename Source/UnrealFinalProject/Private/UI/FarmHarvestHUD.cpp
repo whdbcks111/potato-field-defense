@@ -206,6 +206,7 @@ void UFarmHarvestHUD::AnimateFlight(FPotatoFlight& Flight, UImage& Icon, float A
 void UFarmHarvestHUD::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+	UpdateWaveDisplay();
 	TickFlights(InDeltaTime);
 	if (PulseTime > 0.0f)
 	{

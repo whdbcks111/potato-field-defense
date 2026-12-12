@@ -3,6 +3,7 @@
 #include "Character/FarmMonster.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
+#include "Gameplay/FarmMonsterRegistry.h"
 #include "Gameplay/PotatoHarvestComponent.h"
 
 AFarmRaidDirector::AFarmRaidDirector()
@@ -30,18 +31,62 @@ void AFarmRaidDirector::BeginPlay()
 	}
 	if (HasAuthority() && !MonsterSequence.IsEmpty() && ZombieCount > 0 && !SpawnLocations.IsEmpty() && !Plots.IsEmpty())
 	{
-		GetWorldTimerManager().SetTimer(SpawnTimer, this, &AFarmRaidDirector::SpawnMonster, SpawnInterval, true, FirstWaveDelay);
+		GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->RegisterDirector(*this);
+		BeginPreparation();
 	}
+}
+
+void AFarmRaidDirector::BeginPreparation()
+{
+	GetWorldTimerManager().ClearTimer(SpawnTimer);
+	for (const auto& Entry : WaveMonsters)
+	{
+		if (AFarmMonster* Monster = Entry.Get(); Monster && Monster->GetHealth() > 0.0f)
+		{
+			Monster->Destroy();
+		}
+	}
+	WaveMonsters.Reset();
+
+	const float Duration = WaveNumber == 0 ? FirstWaveDelay : PreparationDuration;
+	if (Duration <= 0.0f)
+	{
+		BeginWave();
+		return;
+	}
+	bPreparing = true;
+	PhaseStart = GetWorld()->GetTimeSeconds();
+	PhaseEnd = PhaseStart + Duration;
+	GetWorldTimerManager().SetTimer(PhaseTimer, this, &AFarmRaidDirector::BeginWave, Duration);
+}
+
+void AFarmRaidDirector::BeginWave()
+{
+	bPreparing = false;
+	++WaveNumber;
+	SpawnedCount = 0;
+	PhaseStart = GetWorld()->GetTimeSeconds();
+	PhaseEnd = PhaseStart + WaveDuration;
+	GetWorldTimerManager().SetTimer(PhaseTimer, this, &AFarmRaidDirector::BeginPreparation, WaveDuration);
+	// 간격이 길더라도 마지막 몬스터가 웨이브 안에 등장하도록 한다.
+	const float Interval = FMath::Min(SpawnInterval, WaveDuration / ZombieCount);
+	GetWorldTimerManager().SetTimer(SpawnTimer, this, &AFarmRaidDirector::SpawnMonster, Interval, true);
+	SpawnMonster();
 }
 
 void AFarmRaidDirector::SpawnMonster()
 {
+	if (bPreparing || GetWorld()->GetTimeSeconds() >= PhaseEnd)
+	{
+		return;
+	}
 	FActorSpawnParameters Spawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 	const FVector Position = GetActorTransform().TransformPosition(SpawnLocations[SpawnedCount % SpawnLocations.Num()]);
 	const TSubclassOf<AFarmMonster> Type = MonsterSequence[SpawnedCount % MonsterSequence.Num()];
 	if (AFarmMonster* Monster = GetWorld()->SpawnActor<AFarmMonster>(Type, Position, FRotator::ZeroRotator, Spawn))
 	{
+		WaveMonsters.Add(Monster);
 		Monster->AssignPlots(Plots);
 	}
 	if (++SpawnedCount >= ZombieCount)
@@ -53,5 +98,10 @@ void AFarmRaidDirector::SpawnMonster()
 void AFarmRaidDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	GetWorldTimerManager().ClearTimer(SpawnTimer);
+	GetWorldTimerManager().ClearTimer(PhaseTimer);
+	if (UFarmMonsterRegistry* Registry = GetWorld()->GetSubsystem<UFarmMonsterRegistry>())
+	{
+		Registry->UnregisterDirector(*this);
+	}
 	Super::EndPlay(EndPlayReason);
 }
