@@ -32,7 +32,7 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
-	void EnsureGrowthTimer();
+	void RefreshGrowthTimer();
 	void RollGrowth();
 	bool SetPlantStage(UPotatoPlantTarget& Plant, int32 NewStageIndex);
 	float GetGrowthInterval() const { return FMath::Max(0.1f, GrowthInterval); }
@@ -65,7 +65,6 @@ private:
 	TObjectPtr<UInstancedStaticMeshComponent> RuinedSoil;
 
 	FTimerHandle GrowthTimer;
-	int32 GrowingPlants = 0;
 };
 
 UCLASS(NotBlueprintable)
@@ -89,7 +88,7 @@ private:
 	friend class UPotatoHarvestComponent;
 	static constexpr int32 MaxHealth = 2;
 	void ShowHealthBar(TSubclassOf<UFarmCropHealthBar> WidgetClass);
-	void OnHealthBarExpired();
+	void FinishDestruction(TSubclassOf<UFarmCropHealthBar> WidgetClass);
 	void RemoveHealthBar();
 	void StartHitVisual(UInstancedStaticMeshComponent& Instance, UMaterialInterface* FlashMaterial, const FVector& Direction);
 	void RemoveHitVisual(bool bRestoreInstance);

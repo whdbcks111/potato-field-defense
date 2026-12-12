@@ -120,76 +120,86 @@ FVector2D UFarmHarvestHUD::GetCounterDestination() const
 
 void UFarmHarvestHUD::TickFlights(float DeltaTime)
 {
+	if (Flights.IsEmpty())
+	{
+		return;
+	}
+	const FVector2D Destination = GetCounterDestination();
 	for (int32 Index = 0; Index < Flights.Num();)
 	{
 		FPotatoFlight& Flight = Flights[Index];
 		Flight.Age += DeltaTime;
 		const float Age = Flight.Age - Flight.Delay;
-		if (Age < 0.0f)
+		if (Age >= 0.0f)
 		{
-			++Index;
-			continue;
-		}
-
-		UImage* Icon = Flight.Icon.Get();
-		const FVector2D Destination = GetCounterDestination();
-		if (!Icon || Age >= EjectionDuration + FlightDuration)
-		{
-			if (Icon)
+			UImage* Icon = Flight.Icon.Get();
+			if (!Icon || Age >= EjectionDuration + FlightDuration)
 			{
-				Icon->RemoveFromParent();
+				FinishFlight(Flight);
+				Flights.RemoveAt(Index, EAllowShrinking::No);
+				continue;
 			}
-			UpdateCounter(FMath::Min(ReceivedTotal, VisibleCount + 1));
-			PulseTime = CountPulseDuration;
-			if (CountChime)
-			{
-				UGameplayStatics::PlaySound2D(this, CountChime, .30f, 1.0f + Flight.Order * .105f);
-			}
-			Flights.RemoveAt(Index, EAllowShrinking::No);
-			continue;
-		}
-
-		auto EjectionPosition = [&Flight](float Alpha)
-		{
-			return Flight.Origin + Flight.Drift * Alpha
-				+ FVector(0, 0, 68.0f * FMath::Sin(UE_PI * Alpha) + 34.0f * Alpha);
-		};
-		FVector2D ScreenPosition;
-		if (Age < EjectionDuration)
-		{
-			const float Alpha = Age / EjectionDuration;
-			const bool bVisible = Project(EjectionPosition(Alpha), ScreenPosition);
-			Icon->SetVisibility(bVisible ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
-			if (bVisible)
-			{
-				CastChecked<UCanvasPanelSlot>(Icon->Slot)->SetPosition(ScreenPosition);
-			}
-			Icon->SetRenderScale(FVector2D(FMath::Lerp(.65f, EjectionEndScale, Alpha)));
-			Icon->SetRenderTransformAngle(FMath::Lerp(-24.0f + Flight.Order * 18.0f, 12.0f, Alpha));
-		}
-		else
-		{
-			if (!Flight.bStartedFlight)
-			{
-				Flight.bStartedFlight = true;
-				if (!Project(EjectionPosition(1.0f), Flight.ScreenStart))
-				{
-					Flight.ScreenStart = Destination + FVector2D(55, 45);
-				}
-			}
-			const float Alpha = (Age - EjectionDuration) / FlightDuration;
-			const float Travel = FMath::InterpEaseInOut(0.0f, 1.0f, Alpha, 1.65f);
-			ScreenPosition = FMath::Lerp(Flight.ScreenStart, Destination, Travel)
-				+ FVector2D(0, -57.0f * FMath::Sin(UE_PI * Travel));
-			Icon->SetVisibility(ESlateVisibility::HitTestInvisible);
-			CastChecked<UCanvasPanelSlot>(Icon->Slot)->SetPosition(ScreenPosition);
-			const float Scale = Alpha < FlightPeakAt
-				? FMath::InterpEaseOut(EjectionEndScale, FlightPeakScale, Alpha / FlightPeakAt, 2.0f)
-				: FMath::InterpEaseInOut(FlightPeakScale, ArrivalScale, (Alpha - FlightPeakAt) / (1.0f - FlightPeakAt), 2.0f);
-			Icon->SetRenderScale(FVector2D(Scale));
-			Icon->SetRenderTransformAngle(FMath::Lerp(12.0f, 0.0f, Travel));
+			AnimateFlight(Flight, *Icon, Age, Destination);
 		}
 		++Index;
+	}
+}
+
+void UFarmHarvestHUD::FinishFlight(const FPotatoFlight& Flight)
+{
+	if (UImage* Icon = Flight.Icon.Get())
+	{
+		Icon->RemoveFromParent();
+	}
+	UpdateCounter(FMath::Min(ReceivedTotal, VisibleCount + 1));
+	PulseTime = CountPulseDuration;
+	if (CountChime)
+	{
+		UGameplayStatics::PlaySound2D(this, CountChime, .30f, 1.0f + Flight.Order * .105f);
+	}
+}
+
+void UFarmHarvestHUD::AnimateFlight(FPotatoFlight& Flight, UImage& Icon, float Age, const FVector2D& Destination)
+{
+	auto EjectionPosition = [&Flight](float Alpha)
+	{
+		return Flight.Origin + Flight.Drift * Alpha
+			+ FVector(0, 0, 68.0f * FMath::Sin(UE_PI * Alpha) + 34.0f * Alpha);
+	};
+	FVector2D ScreenPosition;
+	if (Age < EjectionDuration)
+	{
+		const float Alpha = Age / EjectionDuration;
+		const bool bVisible = Project(EjectionPosition(Alpha), ScreenPosition);
+		Icon.SetVisibility(bVisible ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
+		if (bVisible)
+		{
+			CastChecked<UCanvasPanelSlot>(Icon.Slot)->SetPosition(ScreenPosition);
+		}
+		Icon.SetRenderScale(FVector2D(FMath::Lerp(.65f, EjectionEndScale, Alpha)));
+		Icon.SetRenderTransformAngle(FMath::Lerp(-24.0f + Flight.Order * 18.0f, 12.0f, Alpha));
+	}
+	else
+	{
+		if (!Flight.bStartedFlight)
+		{
+			Flight.bStartedFlight = true;
+			if (!Project(EjectionPosition(1.0f), Flight.ScreenStart))
+			{
+				Flight.ScreenStart = Destination + FVector2D(55, 45);
+			}
+		}
+		const float Alpha = (Age - EjectionDuration) / FlightDuration;
+		const float Travel = FMath::InterpEaseInOut(0.0f, 1.0f, Alpha, 1.65f);
+		ScreenPosition = FMath::Lerp(Flight.ScreenStart, Destination, Travel)
+			+ FVector2D(0, -57.0f * FMath::Sin(UE_PI * Travel));
+		Icon.SetVisibility(ESlateVisibility::HitTestInvisible);
+		CastChecked<UCanvasPanelSlot>(Icon.Slot)->SetPosition(ScreenPosition);
+		const float Scale = Alpha < FlightPeakAt
+			? FMath::InterpEaseOut(EjectionEndScale, FlightPeakScale, Alpha / FlightPeakAt, 2.0f)
+			: FMath::InterpEaseInOut(FlightPeakScale, ArrivalScale, (Alpha - FlightPeakAt) / (1.0f - FlightPeakAt), 2.0f);
+		Icon.SetRenderScale(FVector2D(Scale));
+		Icon.SetRenderTransformAngle(FMath::Lerp(12.0f, 0.0f, Travel));
 	}
 }
 

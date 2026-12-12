@@ -19,7 +19,6 @@ namespace
 	constexpr int32 PotatoOutlineStencil = 17;
 	constexpr float HealthBarDuration = 2.1f;
 	constexpr float HealthBarHeight = 74.0f;
-	constexpr float DestroyedHealthBarDuration = .55f;
 	constexpr float CropBreakVisualDuration = .29f;
 }
 
@@ -90,14 +89,21 @@ void UPotatoHarvestComponent::BeginPlay()
 		Plants.Add(Target);
 	}
 
-	GrowingPlants = Plants.Num();
-	EnsureGrowthTimer();
+	RefreshGrowthTimer();
 }
 
-void UPotatoHarvestComponent::EnsureGrowthTimer()
+void UPotatoHarvestComponent::RefreshGrowthTimer()
 {
 	FTimerManager& Timers = GetWorld()->GetTimerManager();
-	if (GrowingPlants > 0 && GrowthChance > 0.0f && !Timers.IsTimerActive(GrowthTimer))
+	const bool bNeedsGrowth = GrowthChance > 0.0f && Plants.ContainsByPredicate([](const auto& Plant)
+	{
+		return Plant->StageIndex < StageCount - 1;
+	});
+	if (!bNeedsGrowth)
+	{
+		Timers.ClearTimer(GrowthTimer);
+	}
+	else if (!Timers.IsTimerActive(GrowthTimer))
 	{
 		Timers.SetTimer(GrowthTimer, this, &UPotatoHarvestComponent::RollGrowth, GetGrowthInterval(), true);
 	}
@@ -114,16 +120,9 @@ void UPotatoHarvestComponent::RollGrowth()
 			continue;
 		}
 
-		const int32 NextStage = Plant->StageIndex + 1;
-		if (SetPlantStage(*Plant, NextStage) && NextStage == StageCount - 1)
-		{
-			--GrowingPlants;
-		}
+		SetPlantStage(*Plant, Plant->StageIndex + 1);
 	}
-	if (GrowingPlants == 0)
-	{
-		GetWorld()->GetTimerManager().ClearTimer(GrowthTimer);
-	}
+	RefreshGrowthTimer();
 }
 
 bool UPotatoHarvestComponent::SetPlantStage(UPotatoPlantTarget& Plant, int32 NewStageIndex)
@@ -172,8 +171,7 @@ bool UPotatoHarvestComponent::TryHarvest(UPotatoPlantTarget& Target, APlayerCont
 	}
 
 	Target.NextGrowthRollAt = GetWorld()->GetTimeSeconds() + GetGrowthInterval();
-	++GrowingPlants;
-	EnsureGrowthTimer();
+	RefreshGrowthTimer();
 	Wallet->StoreHarvest(FMath::RandRange(1, 3), Target.GetComponentLocation());
 	return true;
 }
@@ -230,17 +228,10 @@ bool UPotatoHarvestComponent::DamagePlant(UPotatoPlantTarget& Target, const FVec
 	}
 	Visual.RemoveInstanceById(Target.VisualId);
 	Target.VisualId = FPrimitiveInstanceId();
-	if (Target.StageIndex < StageCount - 1 && --GrowingPlants == 0)
-	{
-		GetWorld()->GetTimerManager().ClearTimer(GrowthTimer);
-	}
 	Plants.RemoveAtSwap(Index, EAllowShrinking::No);
+	RefreshGrowthTimer();
 	AFarmImpactBurst::Spawn(*GetWorld(), CombatEffects, EFarmImpactKind::CropBreak, Target.GetComponentLocation() + FVector(0, 0, 12));
-	Target.ShowHealthBar(CropHealthBarClass);
-	if (!Target.HealthBar)
-	{
-		GetWorld()->GetTimerManager().SetTimer(Target.HealthBarTimer, &Target, &UPotatoPlantTarget::OnHealthBarExpired, DestroyedHealthBarDuration);
-	}
+	Target.FinishDestruction(CropHealthBarClass);
 	return true;
 }
 
@@ -292,7 +283,12 @@ void UPotatoPlantTarget::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	const float Duration = HitsUntilRuined > 0 ? FFarmHitFlash::Duration : CropBreakVisualDuration;
 	if (HitElapsed >= Duration)
 	{
-		RemoveHitVisual(true);
+		const bool bBroken = HitsUntilRuined == 0;
+		RemoveHitVisual(!bBroken);
+		if (bBroken)
+		{
+			DestroyComponent();
+		}
 		return;
 	}
 
@@ -355,14 +351,40 @@ void UPotatoPlantTarget::ShowHealthBar(TSubclassOf<UFarmCropHealthBar> WidgetCla
 	{
 		Bar->ShowHealth(static_cast<float>(HitsUntilRuined) / MaxHealth);
 	}
-	const float Duration = HitsUntilRuined > 0 ? HealthBarDuration : DestroyedHealthBarDuration;
-	World->GetTimerManager().SetTimer(HealthBarTimer, this, &UPotatoPlantTarget::OnHealthBarExpired, Duration);
+	if (HitsUntilRuined > 0)
+	{
+		World->GetTimerManager().SetTimer(HealthBarTimer, this, &UPotatoPlantTarget::RemoveHealthBar, HealthBarDuration);
+	}
 }
 
-void UPotatoPlantTarget::OnHealthBarExpired()
+void UPotatoPlantTarget::FinishDestruction(TSubclassOf<UFarmCropHealthBar> WidgetClass)
 {
-	RemoveHealthBar();
-	if (HitsUntilRuined == 0)
+	FTimerManager& Timers = GetWorld()->GetTimerManager();
+	Timers.ClearTimer(HealthBarTimer);
+	ShowHealthBar(WidgetClass);
+	if (HealthBar)
+	{
+		// 포기와 분리한 잔상은 밭이 소유하고, 밭이 먼저 사라지면 콜백도 무효화된다.
+		UWidgetComponent* Trail = HealthBar;
+		HealthBar = nullptr;
+		Trail->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+		const UFarmCropHealthBar* Bar = Cast<UFarmCropHealthBar>(Trail->GetUserWidgetObject());
+		if (Bar)
+		{
+			FTimerHandle TrailTimer;
+			Timers.SetTimer(TrailTimer, FTimerDelegate::CreateWeakLambda(Trail, [Trail]()
+			{
+				Trail->DestroyComponent();
+			}), Bar->GetTrailTime() + .08f, false);
+		}
+		else
+		{
+			Trail->DestroyComponent();
+		}
+	}
+
+	// 피격 메시가 있으면 파괴 연출을 끝내는 프레임에 포기를 정리한다.
+	if (!HitVisual)
 	{
 		DestroyComponent();
 	}

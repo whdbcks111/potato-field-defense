@@ -12,6 +12,7 @@ class UFarmCropHealthBar : public UUserWidget
 
 public:
 	void ShowHealth(float Fraction);
+	float GetTrailTime() const { return TrailDelay + FMath::Max(.01f, TrailDuration); }
 
 protected:
 	virtual void NativeTick(const FGeometry& Geometry, float DeltaTime) override;

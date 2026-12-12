@@ -43,6 +43,8 @@ private:
 
 	void UpdateCounter(int32 Count);
 	void TickFlights(float DeltaTime);
+	void FinishFlight(const FPotatoFlight& Flight);
+	void AnimateFlight(FPotatoFlight& Flight, UImage& Icon, float Age, const FVector2D& Destination);
 	FVector2D GetCounterDestination() const;
 	bool Project(const FVector& WorldPosition, FVector2D& OutPosition) const;
 
