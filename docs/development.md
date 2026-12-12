@@ -12,6 +12,11 @@ UE 5.8의 [공식 Unreal MCP](https://dev.epicgames.com/documentation/en-us/unre
 
 Codex는 [프로젝트의 MCP 설정](../.codex/config.toml)에서 `unreal` 서버를 읽습니다. 에디터를 열어 둔 상태에서 `list_toolsets`를 호출하면 연결을 확인할 수 있습니다. 기존 Codex 세션에 이전 도구 목록이 남아 있으면 프로젝트를 새로 열어 서버 설정을 읽습니다.
 
+## 에디터 빌드와 도구 설정
+
+- Windows에서 MSVC가 한글 경로를 잘못 해석해 PCH 생성 중 C1083이 발생하면 영문 경로의 임시 빌드 폴더를 사용할 수 있습니다. 같은 버전의 `UnrealFinalProject.uproject`를 복사하고 `Source`, `Config`, `Plugins`, `Binaries`만 원본에 디렉터리 정션으로 연결합니다. `Intermediate`는 별도로 생성해 이전 경로가 캐시에 남지 않게 합니다. 임시 폴더에서 에디터 타깃을 빌드하고 원본 프로젝트로 플레이를 확인합니다.
+- `AllToolsets`가 사용하는 Game Features의 `GameFeatureData` 검색 규칙은 [DefaultGame.ini](../Config/DefaultGame.ini)에 있습니다. 에디터 도구를 활성화한 상태로 시작 로그에서 Asset Manager 등록 오류가 없는지 확인합니다.
+
 ## 변경에 맞는 검증
 
 | 변경 | 확인 |
