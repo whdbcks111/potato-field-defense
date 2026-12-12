@@ -1,6 +1,6 @@
 #include "Combat/FarmWeaponAttackComponent.h"
 
-#include "Character/FarmSweetPotatoZombie.h"
+#include "Character/FarmMonster.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -22,7 +22,7 @@ FVector UFarmWeaponAttackComponent::GetCursorAim(const APlayerController& Player
 		const FCollisionQueryParams Params(SCENE_QUERY_STAT(FarmAim), false, &Pawn);
 		Player.GetWorld()->SweepSingleByObjectType(CursorHit, RayOrigin, RayOrigin + RayDirection * 6000.0, FQuat::Identity,
 			FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(14.0f), Params);
-		if (const AFarmSweetPotatoZombie* Enemy = Cast<AFarmSweetPotatoZombie>(CursorHit.GetActor()))
+		if (const AFarmMonster* Enemy = Cast<AFarmMonster>(CursorHit.GetActor()))
 		{
 			AimPoint = Enemy->GetActorLocation();
 		}

@@ -1,6 +1,28 @@
 #include "UI/FarmCropHealthBar.h"
 
 #include "Components/ProgressBar.h"
+#include "Components/WidgetComponent.h"
+
+UWidgetComponent* UFarmCropHealthBar::CreateIndicator(USceneComponent& Parent,
+	TSubclassOf<UFarmCropHealthBar> WidgetClass, float Height)
+{
+	if (!WidgetClass)
+	{
+		return nullptr;
+	}
+	UWidgetComponent* HealthBar = NewObject<UWidgetComponent>(Parent.GetOwner(), NAME_None, RF_Transient);
+	HealthBar->SetupAttachment(&Parent);
+	HealthBar->SetRelativeLocation(FVector(0, 0, Height));
+	HealthBar->SetWidgetSpace(EWidgetSpace::Screen);
+	HealthBar->SetDrawSize(FVector2D(88, 14));
+	HealthBar->SetPivot(FVector2D(.5, 1.0));
+	HealthBar->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HealthBar->SetCanEverAffectNavigation(false);
+	HealthBar->SetWidgetClass(WidgetClass);
+	HealthBar->RegisterComponent();
+	HealthBar->InitWidget();
+	return HealthBar;
+}
 
 void UFarmCropHealthBar::ShowHealth(float Fraction)
 {

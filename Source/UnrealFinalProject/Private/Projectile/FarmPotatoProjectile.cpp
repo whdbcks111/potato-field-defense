@@ -1,6 +1,6 @@
 #include "Projectile/FarmPotatoProjectile.h"
 
-#include "Character/FarmSweetPotatoZombie.h"
+#include "Character/FarmMonster.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Effects/FarmCombatEffects.h"
@@ -58,8 +58,8 @@ void AFarmPotatoProjectile::Launch(const UFarmWeaponDefinition& Weapon, const FV
 
 void AFarmPotatoProjectile::Impact(const FHitResult& Hit)
 {
-	TSet<AFarmSweetPotatoZombie*> Targets;
-	AFarmSweetPotatoZombie* DirectHit = Cast<AFarmSweetPotatoZombie>(Hit.GetActor());
+	TSet<AFarmMonster*> Targets;
+	AFarmMonster* DirectHit = Cast<AFarmMonster>(Hit.GetActor());
 	if (DirectHit)
 	{
 		Targets.Add(DirectHit);
@@ -72,13 +72,13 @@ void AFarmPotatoProjectile::Impact(const FHitResult& Hit)
 			FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(SplashRadius), Params);
 		for (const FOverlapResult& Overlap : Overlaps)
 		{
-			if (auto* Enemy = Cast<AFarmSweetPotatoZombie>(Overlap.GetActor()))
+			if (auto* Enemy = Cast<AFarmMonster>(Overlap.GetActor()))
 			{
 				Targets.Add(Enemy);
 			}
 		}
 	}
-	for (AFarmSweetPotatoZombie* Enemy : Targets)
+	for (AFarmMonster* Enemy : Targets)
 	{
 		const FVector RadialDirection = (Enemy->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
 		const FVector Direction = Enemy == DirectHit || RadialDirection.IsNearlyZero() ? TravelDirection : RadialDirection;

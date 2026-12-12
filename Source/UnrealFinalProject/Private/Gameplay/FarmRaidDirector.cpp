@@ -1,6 +1,6 @@
 #include "Gameplay/FarmRaidDirector.h"
 
-#include "Character/FarmSweetPotatoZombie.h"
+#include "Character/FarmMonster.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "Gameplay/PotatoHarvestComponent.h"
@@ -20,20 +20,29 @@ void AFarmRaidDirector::BeginPlay()
 			Plots.AddUnique(Plot);
 		}
 	}
-	if (HasAuthority() && ZombieClass && ZombieCount > 0 && !SpawnLocations.IsEmpty() && !Plots.IsEmpty())
+	MonsterSequence.RemoveAll([](const TSubclassOf<AFarmMonster>& Type)
 	{
-		GetWorldTimerManager().SetTimer(SpawnTimer, this, &AFarmRaidDirector::SpawnZombie, SpawnInterval, true, FirstWaveDelay);
+		return !Type || Type->HasAnyClassFlags(CLASS_Abstract);
+	});
+	if (MonsterSequence.IsEmpty() && ZombieClass && !ZombieClass->HasAnyClassFlags(CLASS_Abstract))
+	{
+		MonsterSequence.Add(ZombieClass);
+	}
+	if (HasAuthority() && !MonsterSequence.IsEmpty() && ZombieCount > 0 && !SpawnLocations.IsEmpty() && !Plots.IsEmpty())
+	{
+		GetWorldTimerManager().SetTimer(SpawnTimer, this, &AFarmRaidDirector::SpawnMonster, SpawnInterval, true, FirstWaveDelay);
 	}
 }
 
-void AFarmRaidDirector::SpawnZombie()
+void AFarmRaidDirector::SpawnMonster()
 {
 	FActorSpawnParameters Spawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 	const FVector Position = GetActorTransform().TransformPosition(SpawnLocations[SpawnedCount % SpawnLocations.Num()]);
-	if (AFarmSweetPotatoZombie* Zombie = GetWorld()->SpawnActor<AFarmSweetPotatoZombie>(ZombieClass, Position, FRotator::ZeroRotator, Spawn))
+	const TSubclassOf<AFarmMonster> Type = MonsterSequence[SpawnedCount % MonsterSequence.Num()];
+	if (AFarmMonster* Monster = GetWorld()->SpawnActor<AFarmMonster>(Type, Position, FRotator::ZeroRotator, Spawn))
 	{
-		Zombie->AssignPlots(Plots);
+		Monster->AssignPlots(Plots);
 	}
 	if (++SpawnedCount >= ZombieCount)
 	{

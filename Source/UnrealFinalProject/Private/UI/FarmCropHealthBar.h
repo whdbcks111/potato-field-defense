@@ -4,6 +4,8 @@
 #include "FarmCropHealthBar.generated.h"
 
 class UProgressBar;
+class UWidgetComponent;
+class USceneComponent;
 
 UCLASS(Abstract)
 class UFarmCropHealthBar : public UUserWidget
@@ -11,6 +13,7 @@ class UFarmCropHealthBar : public UUserWidget
 	GENERATED_BODY()
 
 public:
+	static UWidgetComponent* CreateIndicator(USceneComponent& Parent, TSubclassOf<UFarmCropHealthBar> WidgetClass, float Height);
 	void ShowHealth(float Fraction);
 	float GetTrailTime() const { return TrailDelay + FMath::Max(.01f, TrailDuration); }
 

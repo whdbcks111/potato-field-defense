@@ -1,0 +1,271 @@
+#include "Character/FarmMonster.h"
+
+#include "Animation/AnimSequenceBase.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/WidgetComponent.h"
+#include "Gameplay/FarmMonsterRegistry.h"
+#include "UI/FarmCropHealthBar.h"
+#include "UObject/ConstructorHelpers.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Effects/FarmCombatEffects.h"
+#include "Effects/FarmImpactBurst.h"
+#include "Engine/DamageEvents.h"
+#include "Engine/World.h"
+#include "Engine/SkeletalMesh.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Gameplay/PotatoHarvestComponent.h"
+
+namespace
+{
+	constexpr float KnockbackDuration = .24f;
+	constexpr float DefeatHoldDuration = .45f;
+}
+
+AFarmMonster::AFarmMonster()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	bUseControllerRotationYaw = false;
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	Move->bRunPhysicsWithNoController = true;
+	Move->bOrientRotationToMovement = true;
+	Move->RotationRate = FRotator(0.0f, 650.0f, 0.0f);
+	static ConstructorHelpers::FClassFinder<UFarmCropHealthBar> DefaultBar(TEXT("/Game/UI/Farm/Health/WBP_FarmCropHealthBar"));
+	HealthBarClass = DefaultBar.Class;
+}
+
+void AFarmMonster::BeginPlay()
+{
+	Health = MaxHealth;
+	Super::BeginPlay();
+	if (BodyMesh)
+	{
+		GetMesh()->SetSkeletalMeshAsset(BodyMesh);
+		GetMesh()->SetRelativeTransform(BodyTransform);
+	}
+
+	if (GetNetMode() != NM_DedicatedServer && Health > 0.0f)
+	{
+		GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->Register(*this);
+		const float Height = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() + HealthBarGap;
+		if (UWidgetComponent* Indicator = UFarmCropHealthBar::CreateIndicator(*GetCapsuleComponent(), HealthBarClass, Height))
+		{
+			HealthBar = Cast<UFarmCropHealthBar>(Indicator->GetUserWidgetObject());
+			if (HealthBar.IsValid())
+			{
+				HealthBar->ShowHealth(Health / MaxHealth);
+			}
+		}
+	}
+}
+
+void AFarmMonster::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UFarmMonsterRegistry* Registry = GetWorld()->GetSubsystem<UFarmMonsterRegistry>())
+	{
+		Registry->Unregister(*this);
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void AFarmMonster::AssignPlots(const TArray<TWeakObjectPtr<UPotatoHarvestComponent>>& InPlots)
+{
+	Plots = InPlots;
+	FindPlant();
+}
+
+void AFarmMonster::FindPlant()
+{
+	TargetPlot.Reset();
+	TargetPlant.Reset();
+	ImpactAt = 0.0;
+	double BestDistance = TNumericLimits<double>::Max();
+	for (const TWeakObjectPtr<UPotatoHarvestComponent>& PlotReference : Plots)
+	{
+		UPotatoHarvestComponent* Plot = PlotReference.Get();
+		UPotatoPlantTarget* Plant = Plot ? Plot->FindClosestPlant(GetActorLocation()) : nullptr;
+		if (!Plant)
+		{
+			continue;
+		}
+		const double Distance = FVector::DistSquared2D(GetActorLocation(), Plant->GetComponentLocation());
+		if (Distance < BestDistance)
+		{
+			BestDistance = Distance;
+			TargetPlot = Plot;
+			TargetPlant = Plant;
+		}
+	}
+}
+
+void AFarmMonster::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (Health > 0.0f)
+	{
+		HitFlash.Update(DeltaSeconds);
+	}
+	if (UpdateKnockback(DeltaSeconds) || Health <= 0.0f)
+	{
+		return;
+	}
+	UpdateBehavior(DeltaSeconds);
+}
+
+void AFarmMonster::UpdateBehavior(float DeltaSeconds)
+{
+	if (!TargetPlant.IsValid() || !TargetPlant->IsPlantAlive())
+	{
+		FindPlant();
+	}
+	UPotatoPlantTarget* Plant = TargetPlant.Get();
+	if (!Plant)
+	{
+		if (bPlayingWalk)
+		{
+			GetMesh()->Stop();
+			bPlayingWalk = false;
+		}
+		return;
+	}
+
+	const FVector Offset = Plant->GetComponentLocation() - GetActorLocation();
+	const FVector Direction = Offset.GetSafeNormal2D();
+	if (Offset.SizeSquared2D() > FMath::Square(AttackRange))
+	{
+		ImpactAt = 0.0;
+		AddMovementInput(Direction);
+		if (!bPlayingWalk && WalkAnimation)
+		{
+			GetMesh()->PlayAnimation(WalkAnimation, true);
+			GetMesh()->SetPlayRate(1.0f);
+			bPlayingWalk = true;
+		}
+		return;
+	}
+
+	Strike(*Plant, Direction, GetWorld()->GetTimeSeconds());
+}
+
+void AFarmMonster::Strike(UPotatoPlantTarget& Plant, const FVector& Direction, double Now)
+{
+	GetCharacterMovement()->StopMovementImmediately();
+	if (!Direction.IsNearlyZero())
+	{
+		SetActorRotation(Direction.Rotation());
+	}
+	if (ImpactAt > 0.0 && Now >= ImpactAt)
+	{
+		ImpactAt = 0.0;
+		PerformPlantAttack(&Plant, Direction);
+		return;
+	}
+	if (ImpactAt != 0.0 || Now < NextAttackAt)
+	{
+		return;
+	}
+
+	bPlayingWalk = false;
+	ImpactAt = Now + AttackWindup;
+	NextAttackAt = Now + AttackInterval;
+	if (const UPotatoHarvestComponent* Plot = TargetPlot.Get())
+	{
+		Plot->ShowPlantHealth(Plant);
+	}
+	if (AttackAnimation)
+	{
+		GetMesh()->PlayAnimation(AttackAnimation, false);
+		GetMesh()->SetPlayRate(AttackAnimation->GetPlayLength() / FMath::Max(0.1f, AttackInterval * .9f));
+	}
+	else
+	{
+		GetMesh()->Stop();
+	}
+}
+
+void AFarmMonster::PerformPlantAttack_Implementation(UPotatoPlantTarget* Plant, FVector Direction)
+{
+	if (UPotatoHarvestComponent* Plot = TargetPlot.Get(); Plot && Plant && Plant == TargetPlant.Get())
+	{
+		Plot->DamagePlant(*Plant, Direction);
+	}
+}
+
+float AFarmMonster::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,
+	AController* EventInstigator, AActor* DamageCauser)
+{
+	if (Health <= 0.0f)
+	{
+		return 0.0f;
+	}
+	const float Applied = FMath::Clamp(Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser), 0.0f, Health);
+	if (Applied <= 0.0f)
+	{
+		return 0.0f;
+	}
+
+	FVector Away = DamageCauser ? (GetActorLocation() - DamageCauser->GetActorLocation()).GetSafeNormal2D() : FVector::ZeroVector;
+	if (DamageEvent.IsOfType(FPointDamageEvent::ClassID))
+	{
+		Away = static_cast<const FPointDamageEvent&>(DamageEvent).ShotDirection.GetSafeNormal2D();
+	}
+	if (Away.IsNearlyZero())
+	{
+		Away = -GetActorForwardVector().GetSafeNormal2D();
+	}
+	KnockbackOffset = Away * FMath::Lerp(56.0f, 86.0f, FMath::Clamp((Applied - 1.0f), 0.0f, 1.0f));
+	KnockbackElapsed = 0.0f;
+	ImpactAt = 0.0;
+	bPlayingWalk = false;
+	GetCharacterMovement()->StopMovementImmediately();
+	GetMesh()->Stop();
+	if (CombatEffects)
+	{
+		HitFlash.Start(*GetMesh(), CombatEffects->HitFlashMaterial);
+	}
+
+	Health -= Applied;
+	if (HealthBar.IsValid())
+	{
+		HealthBar->ShowHealth(Health / MaxHealth);
+	}
+	if (Health <= 0.0f)
+	{
+		if (UFarmMonsterRegistry* Registry = GetWorld()->GetSubsystem<UFarmMonsterRegistry>())
+		{
+			Registry->Unregister(*this);
+		}
+		GetCharacterMovement()->DisableMovement();
+		GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Ignore);
+		SetLifeSpan(DefeatHoldDuration);
+	}
+	return Applied;
+}
+
+void AFarmMonster::LifeSpanExpired()
+{
+	if (Health <= 0.0f)
+	{
+		AFarmImpactBurst::Spawn(*GetWorld(), CombatEffects, EFarmImpactKind::ZombieDefeat, GetMesh()->Bounds.Origin);
+	}
+	Super::LifeSpanExpired();
+}
+
+bool AFarmMonster::UpdateKnockback(float DeltaSeconds)
+{
+	if (KnockbackOffset.IsNearlyZero())
+	{
+		return false;
+	}
+	const float Previous = FMath::InterpEaseOut(0.0f, 1.0f, KnockbackElapsed / KnockbackDuration, 3.0f);
+	KnockbackElapsed = FMath::Min(KnockbackDuration, KnockbackElapsed + DeltaSeconds);
+	const float Next = FMath::InterpEaseOut(0.0f, 1.0f, KnockbackElapsed / KnockbackDuration, 3.0f);
+	FHitResult BlockingHit;
+	AddActorWorldOffset(KnockbackOffset * (Next - Previous), true, &BlockingHit);
+	if (BlockingHit.bBlockingHit || KnockbackElapsed >= KnockbackDuration)
+	{
+		KnockbackOffset = FVector::ZeroVector;
+	}
+	return true;
+}

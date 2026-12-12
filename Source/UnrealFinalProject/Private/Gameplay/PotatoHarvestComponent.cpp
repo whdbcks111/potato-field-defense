@@ -334,17 +334,11 @@ void UPotatoPlantTarget::ShowHealthBar(TSubclassOf<UFarmCropHealthBar> WidgetCla
 	}
 	if (!HealthBar)
 	{
-		HealthBar = NewObject<UWidgetComponent>(GetOwner(), NAME_None, RF_Transient);
-		HealthBar->SetupAttachment(this);
-		HealthBar->SetRelativeLocation(FVector(0, 0, HealthBarHeight));
-		HealthBar->SetWidgetSpace(EWidgetSpace::Screen);
-		HealthBar->SetDrawSize(FVector2D(88, 14));
-		HealthBar->SetPivot(FVector2D(.5, 1.0));
-		HealthBar->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		HealthBar->SetCanEverAffectNavigation(false);
-		HealthBar->SetWidgetClass(WidgetClass);
-		HealthBar->RegisterComponent();
-		HealthBar->InitWidget();
+		HealthBar = UFarmCropHealthBar::CreateIndicator(*this, WidgetClass, HealthBarHeight);
+		if (!HealthBar)
+		{
+			return;
+		}
 	}
 
 	if (UFarmCropHealthBar* Bar = Cast<UFarmCropHealthBar>(HealthBar->GetUserWidgetObject()))
