@@ -69,4 +69,23 @@ sprite('T_TurretRange',300,300,3,document.body,(c,path,oval)=>{
  oval(150,150,148,148,'#92ffc633','#ffffae',2.4)
  c.setLineDash([4,4]);oval(150,150,31,31,'#ffffed0d','#ffffff',2)
 })
+const leaf='#354925'
+sprite('T_SproutCursor',36,36,4,document.querySelector('section'),(c,p,o)=>{
+ p('M2 2L26 12Q28 13 25 15L19 18L26 25L21 30L14 22L10 28Q8 29 8 26Z','#fff499',leaf,2.7)
+ p('M5 6L21 12L8 10Z','#ffffeb',null)
+ p('M24 25Q23 15 34 17Q34 26 24 25Z','#a7df53',leaf,2)
+ p('M24 25Q34 24 31 34Q24 34 24 25Z','#72ba46',leaf,2)
+})
+sprite('T_Power',80,80,3,document.querySelector('section'),(c,p)=>{
+ p('M40 4L49 23L70 14L62 34L78 42L58 49L65 69L46 61L38 77L30 59L11 68L18 48L3 41L21 32L14 12L32 22Z','#ffb629','#99470b')
+ p('M40 17L48 33L60 26L52 41L65 45L45 48L39 64L33 48L17 42L31 37L25 26L37 33Z','#fffba3',null)
+})
+sprite('T_Speed',80,80,3,document.querySelector('section'),(c,p,o)=>{
+ p('M40 35Q4 4 3 21Q3 30 10 31Q5 39 16 43Q12 52 35 55H45Q68 52 64 43Q75 39 70 31Q77 30 77 21Q76 4 40 35Z','#fffef0','#77512d',3)
+ o(40,42,22,22,'#f3b459');o(40,42,17,17,'#fffef0',null);p('M40 30V43H50','#fffef0')
+})
+sprite('T_Reach',80,80,3,document.querySelector('section'),(c,p,o)=>{
+ o(40,40,30,30,'#fa7956');o(40,40,21,21,'#fffce1',null);o(40,40,13,13,'#ed5237',null);o(40,40,6,6,'#fff8c9',null)
+ p('M40 4V17M40 63V76M4 40H17M63 40H76','#fff5d2','#633b29',6)
+})
 </script></html>

@@ -3,6 +3,7 @@
 #include "Blueprint/UserWidget.h"
 #include "FarmWeaponShop.generated.h"
 
+class AFarmTurret;
 class UButton;
 class UFarmWeaponDefinition;
 class UFarmWeaponInventoryComponent;
@@ -16,6 +17,7 @@ class UFarmWeaponShop : public UUserWidget
 	GENERATED_BODY()
 
 public:
+	void ShowUpgrades(AFarmTurret& Tower);
 	void ShowOffers(const TArray<TObjectPtr<UFarmWeaponDefinition>>& Offers);
 	void Refresh(int32 PotatoCount, const UFarmWeaponInventoryComponent& Inventory);
 
@@ -32,6 +34,12 @@ private:
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> ShopBalance;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> ShopTitle;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Shop")
+	TArray<TObjectPtr<UTexture2D>> UpgradeIcons;
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UVerticalBox> ShopOffers;

@@ -15,25 +15,17 @@ void AFarmPlayerController::BeginPlacement(UFarmTurretDefinition& Offer)
 	FActorSpawnParameters Params;
 	Params.Owner = this;
 	Params.Instigator = GetPawn();
-	PreviousView = GetViewTarget();
 	Preview = GetWorld()->SpawnActor<AFarmTurret>(Params);
-	if (!Preview || !Preview->BeginPlacement(*this, Offer))
+	if (!Preview || !Preview->BeginPlacement(Offer))
 	{
 		if (Preview)
 		{
 			Preview->Destroy();
 			Preview = nullptr;
 		}
-		PreviousView.Reset();
 		return;
 	}
 	CloseWeaponShop();
-	SetIgnoreMoveInput(true);
-	bShowMouseCursor = true;
-	FInputModeGameAndUI Mode;
-	Mode.SetHideCursorDuringCapture(false);
-	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-	SetInputMode(Mode);
 }
 
 void AFarmPlayerController::FinishPlacement(bool bConfirm)
@@ -58,8 +50,6 @@ void AFarmPlayerController::FinishPlacement(bool bConfirm)
 	{
 		FarmHUD->ShowPlacement(nullptr);
 	}
-	SetViewTarget(PreviousView.IsValid() ? PreviousView.Get() : GetPawn());
-	PreviousView.Reset();
 	if (bConfirm)
 	{
 		Preview->Install();
@@ -69,5 +59,4 @@ void AFarmPlayerController::FinishPlacement(bool bConfirm)
 		Preview->Destroy();
 	}
 	Preview = nullptr;
-	RestoreInput();
 }

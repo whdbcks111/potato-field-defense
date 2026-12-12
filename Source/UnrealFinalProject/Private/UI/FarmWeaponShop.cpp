@@ -5,6 +5,7 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "InputCoreTypes.h"
+#include "Gameplay/FarmTurret.h"
 #include "Item/FarmWeaponDefinition.h"
 #include "UI/FarmWeaponShopRow.h"
 
@@ -31,6 +32,23 @@ void UFarmWeaponShop::ShowOffers(const TArray<TObjectPtr<UFarmWeaponDefinition>>
 			Row->SetOffer(*Weapon);
 			ShopOffers->AddChildToVerticalBox(Row);
 		}
+	}
+}
+
+void UFarmWeaponShop::ShowUpgrades(AFarmTurret& Tower)
+{
+	ShopTitle->SetText(NSLOCTEXT("Farm", "UpgradeTurret", "포탑 강화"));
+	ShopOffers->ClearChildren();
+	if (!OfferRowClass)
+	{
+		return;
+	}
+	for (int32 Index = 0; Index < static_cast<int32>(EFarmUpgrade::Count); ++Index)
+	{
+		auto* Row = CreateWidget<UFarmWeaponShopRow>(GetOwningPlayer(), OfferRowClass);
+		Row->SetUpgrade(Tower, static_cast<EFarmUpgrade>(Index),
+			UpgradeIcons.IsValidIndex(Index) ? UpgradeIcons[Index].Get() : nullptr);
+		ShopOffers->AddChildToVerticalBox(Row);
 	}
 }
 

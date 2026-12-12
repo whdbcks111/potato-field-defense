@@ -1,6 +1,7 @@
 #include "Gameplay/FarmTurret.h"
 
-#include "Camera/CameraComponent.h"
+#include "Character/FarmPlayerController.h"
+#include "Inventory/PotatoWalletComponent.h"
 #include "Character/FarmMonster.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -16,27 +17,40 @@
 
 namespace
 {
-	constexpr float OverviewHeight = 5500.0f;
 	constexpr float BaseRadius = 65.0f;
 	constexpr float MinSpacing = 300.0f;
 }
 
+UFarmTurretTarget::UFarmTurretTarget()
+{
+	InitSphereRadius(BaseRadius);
+	InteractionRange = 180.0f;
+	HoldDuration = 0.0f;
+}
+
+FText UFarmTurretTarget::GetInteractionText() const
+{
+	return NSLOCTEXT("Farm", "UpgradeTurret", "포탑 강화");
+}
+
+bool UFarmTurretTarget::TryInteract(APlayerController& Player)
+{
+	auto* Controller = Cast<AFarmPlayerController>(&Player);
+	return Controller && Controller->OpenFarmMenu(*this);
+}
+
 AFarmTurret::AFarmTurret()
 {
-	Footprint = CreateDefaultSubobject<USphereComponent>(TEXT("Footprint"));
+	Footprint = CreateDefaultSubobject<UFarmTurretTarget>(TEXT("Footprint"));
 	SetRootComponent(Footprint);
-	Footprint->InitSphereRadius(BaseRadius);
-	Footprint->SetCollisionObjectType(ECC_WorldDynamic);
 	Footprint->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Footprint->SetCollisionResponseToAllChannels(ECR_Ignore);
-	Footprint->SetGenerateOverlapEvents(false);
 	Model = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Model"));
 	Model->SetupAttachment(Footprint);
 	Model->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Model->SetCanEverAffectNavigation(false);
 }
 
-bool AFarmTurret::BeginPlacement(APlayerController& Player, UFarmTurretDefinition& Offer)
+bool AFarmTurret::BeginPlacement(UFarmTurretDefinition& Offer)
 {
 	const AFarmRaidDirector* Farm = GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->GetDirector();
 	if (!Farm || !Offer.HeldMesh || !Offer.PreviewMaterial || !Offer.BlockedMaterial || !Offer.ProjectileMesh)
@@ -48,16 +62,6 @@ bool AFarmTurret::BeginPlacement(APlayerController& Player, UFarmTurretDefinitio
 	Model->SetMaterial(0, Offer.BlockedMaterial);
 	Model->SetCastShadow(false);
 	Model->SetVisibility(false);
-	Overview = NewObject<UCameraComponent>(this);
-	Overview->SetAbsolute(true, true, true);
-	Overview->SetWorldLocationAndRotation(Farm->GetActorLocation() + FVector(0, 0, OverviewHeight),
-		FRotator(-90.0, Farm->GetFenceYaw() - 90.0, 0));
-	Overview->bOverrideAspectRatioAxisConstraint = true;
-	Overview->AspectRatioAxisConstraint = AspectRatio_MaintainXFOV;
-	Overview->bConstrainAspectRatio = false;
-	Overview->RegisterComponent();
-	Overview->Activate();
-	Player.SetViewTarget(this);
 	return true;
 }
 
@@ -71,15 +75,9 @@ bool AFarmTurret::UpdatePlacement(APlayerController& Player)
 		return false;
 	}
 	const FVector2D HalfSize = Farm->GetFenceHalfSize();
-	const float ViewWidth = 2.0 * FMath::Max(HalfSize.X + 340.0, (HalfSize.Y + 690.0) * Width / Height);
-	const float Fov = 2.0f * FMath::RadiansToDegrees(FMath::Atan(ViewWidth / (2.0f * OverviewHeight)));
-	if (!FMath::IsNearlyEqual(Overview->FieldOfView, Fov))
-	{
-		Overview->SetFieldOfView(Fov);
-	}
 	FVector Ray, Direction;
 	float X, Y;
-	if (!Player.GetMousePosition(X, Y) || X >= Width || Y >= Height
+	if (!Player.GetMousePosition(X, Y) || X < 0 || Y < 0 || X >= Width || Y >= Height
 		|| !Player.DeprojectScreenPositionToWorld(X, Y, Ray, Direction) || Direction.Z > -0.1)
 	{
 		Model->SetVisibility(false);
@@ -144,8 +142,8 @@ bool AFarmTurret::IsFree(const FVector& Location) const
 
 void AFarmTurret::Install()
 {
-	Overview->DestroyComponent();
-	Overview = nullptr;
+	BaseOffer = Definition;
+	Definition = DuplicateObject<UFarmTurretDefinition>(BaseOffer, this);
 	SetActorLocation(GetPreviewPosition());
 	Model->SetRelativeLocation(FVector::ZeroVector);
 	Model->SetMaterial(0, nullptr);
@@ -191,4 +189,46 @@ void AFarmTurret::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	GetWorldTimerManager().ClearTimer(AttackTimer);
 	Super::EndPlay(EndPlayReason);
+}
+
+FFarmUpgradeQuote AFarmTurret::Quote(EFarmUpgrade Stat) const
+{
+	if (!BaseOffer || Stat >= EFarmUpgrade::Count)
+	{
+		return {};
+	}
+	const int32 Level = Levels[static_cast<int32>(Stat)];
+	const int32 Cost = Level < 3 ? 4 + Level * 3 : 0;
+	switch (Stat)
+	{
+	case EFarmUpgrade::Power:
+		return {Definition->Damage, BaseOffer->Damage + .5f * (Level + 1), Cost};
+	case EFarmUpgrade::Speed:
+		return {Definition->AttackInterval, BaseOffer->AttackInterval * (1.f - .1f * (Level + 1)), Cost};
+	default:
+		return {Definition->ProjectileRange, BaseOffer->ProjectileRange + 100.f * (Level + 1), Cost};
+	}
+}
+
+bool AFarmTurret::Upgrade(EFarmUpgrade Stat, UPotatoWalletComponent& Wallet)
+{
+	const FFarmUpgradeQuote Offer = Quote(Stat);
+	if (Offer.Cost <= 0 || !Wallet.TrySpend(Offer.Cost))
+	{
+		return false;
+	}
+	++Levels[static_cast<int32>(Stat)];
+	switch (Stat)
+	{
+	case EFarmUpgrade::Power:
+		Definition->Damage = Offer.Next;
+		break;
+	case EFarmUpgrade::Speed:
+		Definition->AttackInterval = Offer.Next;
+		break;
+	default:
+		Definition->ProjectileRange = Offer.Next;
+		break;
+	}
+	return true;
 }

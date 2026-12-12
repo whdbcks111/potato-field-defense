@@ -39,5 +39,5 @@ bool UFarmWeaponShopTarget::IsAvailable() const
 bool UFarmWeaponShopTarget::TryInteract(APlayerController& Player)
 {
 	AFarmPlayerController* Controller = Cast<AFarmPlayerController>(&Player);
-	return Controller && Controller->OpenWeaponShop(*this);
+	return Controller && Controller->OpenFarmMenu(*this);
 }

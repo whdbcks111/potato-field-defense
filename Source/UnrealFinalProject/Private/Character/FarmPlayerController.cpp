@@ -49,6 +49,7 @@ void AFarmPlayerController::BeginPlay()
 		return;
 	}
 
+	RestoreInput();
 	OnPossessedPawnChanged.AddDynamic(this, &AFarmPlayerController::HandlePawnChanged);
 	HandlePawnChanged(nullptr, GetPawn());
 
@@ -114,7 +115,7 @@ void AFarmPlayerController::PlayerTick(float DeltaTime)
 
 	if (WeaponShop)
 	{
-		const UFarmWeaponShopTarget* Shop = ActiveShop.Get();
+		const auto* Shop = ActiveShop.Get();
 		const APawn* ControlledPawn = GetPawn();
 		if (Shop && ControlledPawn && Interaction->CanInteract(*ControlledPawn, *Shop))
 		{
@@ -190,7 +191,7 @@ void AFarmPlayerController::DisplayHarvest(int32 Amount, int32 Total, const FVec
 	}
 }
 
-bool AFarmPlayerController::OpenWeaponShop(UFarmWeaponShopTarget& Shop)
+bool AFarmPlayerController::OpenFarmMenu(UFarmInteractableComponent& Shop)
 {
 	const APawn* ControlledPawn = GetPawn();
 	if (!IsLocalController() || Preview || WeaponShop || !WeaponShopClass || !ControlledPawn || !Interaction->CanInteract(*ControlledPawn, Shop))
@@ -198,6 +199,12 @@ bool AFarmPlayerController::OpenWeaponShop(UFarmWeaponShopTarget& Shop)
 		return false;
 	}
 
+	auto* Vendor = Cast<UFarmWeaponShopTarget>(&Shop);
+	auto* Tower = Cast<AFarmTurret>(Shop.GetOwner());
+	if (!Vendor && !Tower)
+	{
+		return false;
+	}
 	WeaponShop = CreateWidget<UFarmWeaponShop>(this, WeaponShopClass);
 	if (!WeaponShop)
 	{
@@ -212,11 +219,17 @@ bool AFarmPlayerController::OpenWeaponShop(UFarmWeaponShopTarget& Shop)
 	{
 		FarmHUD->ShowInteraction(nullptr, 0.0f);
 	}
-	WeaponShop->ShowOffers(Shop.GetOffers());
+	if (Vendor)
+	{
+		WeaponShop->ShowOffers(Vendor->GetOffers());
+	}
+	else
+	{
+		WeaponShop->ShowUpgrades(*Tower);
+	}
 	WeaponShop->Refresh(PotatoWallet->GetPotatoCount(), *WeaponInventory);
 	WeaponShop->AddToPlayerScreen(30);
 
-	bCursorWasVisible = bShowMouseCursor;
 	bShowMouseCursor = true;
 	SetIgnoreMoveInput(true);
 	FInputModeUIOnly InputMode;
@@ -236,29 +249,42 @@ void AFarmPlayerController::CloseWeaponShop()
 	WeaponShop->RemoveFromParent();
 	WeaponShop = nullptr;
 	ActiveShop.Reset();
+	SetIgnoreMoveInput(false);
 	RestoreInput();
 }
 
 void AFarmPlayerController::RestoreInput()
 {
-	bShowMouseCursor = bCursorWasVisible || WeaponInventory->GetEquippedWeapon() != nullptr;
-	SetIgnoreMoveInput(false);
-	if (bShowMouseCursor)
+	bShowMouseCursor = true;
+	FInputModeGameAndUI InputMode;
+	InputMode.SetHideCursorDuringCapture(false);
+	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	SetInputMode(InputMode);
+}
+
+void AFarmPlayerController::BuyUpgrade(EFarmUpgrade Stat)
+{
+	const auto* Target = ActiveShop.Get();
+	auto* Tower = Target ? Cast<AFarmTurret>(Target->GetOwner()) : nullptr;
+	if (!WeaponShop || !Tower || !GetPawn() || !Interaction->CanInteract(*GetPawn(), *Target))
 	{
-		FInputModeGameAndUI InputMode;
-		InputMode.SetHideCursorDuringCapture(false);
-		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-		SetInputMode(InputMode);
+		return;
 	}
-	else
+	const int32 Before = PotatoWallet->GetPotatoCount();
+	if (Tower->Upgrade(Stat, *PotatoWallet))
 	{
-		SetInputMode(FInputModeGameOnly());
+		const int32 Remaining = PotatoWallet->GetPotatoCount();
+		if (FarmHUD)
+		{
+			FarmHUD->ShowPotatoSpend(Before - Remaining, Remaining);
+		}
+		WeaponShop->Refresh(Remaining, *WeaponInventory);
 	}
 }
 
 void AFarmPlayerController::PurchaseOrEquipWeapon(UFarmWeaponDefinition& Weapon)
 {
-	const UFarmWeaponShopTarget* Shop = ActiveShop.Get();
+	const auto* Shop = Cast<UFarmWeaponShopTarget>(ActiveShop.Get());
 	const APawn* ControlledPawn = GetPawn();
 	if (!WeaponShop || !Shop || !ControlledPawn || !Shop->GetOffers().Contains(&Weapon) || !Interaction->CanInteract(*ControlledPawn, *Shop))
 	{

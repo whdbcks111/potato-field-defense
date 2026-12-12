@@ -7,6 +7,8 @@ class UButton;
 class UFarmWeaponDefinition;
 class UFarmWeaponInventoryComponent;
 class UImage;
+class AFarmTurret;
+enum class EFarmUpgrade : uint8;
 class UTextBlock;
 
 UCLASS(Abstract)
@@ -15,6 +17,7 @@ class UFarmWeaponShopRow : public UUserWidget
 	GENERATED_BODY()
 
 public:
+	void SetUpgrade(AFarmTurret& Tower, EFarmUpgrade Stat, UTexture2D* Icon);
 	void SetOffer(UFarmWeaponDefinition& Definition);
 	void Refresh(int32 PotatoCount, const UFarmWeaponInventoryComponent& Inventory);
 
@@ -24,6 +27,10 @@ protected:
 private:
 	UFUNCTION()
 	void ActivateOffer();
+	void RefreshUpgrade(int32 PotatoCount);
+
+	TWeakObjectPtr<AFarmTurret> Upgrading;
+	EFarmUpgrade UpgradeStat{};
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UImage> WeaponIcon;

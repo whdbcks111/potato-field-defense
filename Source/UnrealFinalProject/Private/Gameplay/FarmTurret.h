@@ -1,11 +1,31 @@
 #pragma once
 
 #include "GameFramework/Actor.h"
+#include "Interaction/FarmInteractableComponent.h"
 #include "FarmTurret.generated.h"
 
 class UFarmTurretDefinition;
-class UCameraComponent;
-class USphereComponent;
+class UPotatoWalletComponent;
+
+enum class EFarmUpgrade : uint8 { Power, Speed, Range, Count };
+
+struct FFarmUpgradeQuote
+{
+	float Current;
+	float Next;
+	int32 Cost;
+};
+
+UCLASS()
+class UFarmTurretTarget : public UFarmInteractableComponent
+{
+	GENERATED_BODY()
+
+public:
+	UFarmTurretTarget();
+	virtual FText GetInteractionText() const override;
+	virtual bool TryInteract(APlayerController& Player) override;
+};
 
 UCLASS()
 class AFarmTurret : public AActor
@@ -14,9 +34,11 @@ class AFarmTurret : public AActor
 
 public:
 	AFarmTurret();
-	bool BeginPlacement(APlayerController& Player, UFarmTurretDefinition& Offer);
+	bool BeginPlacement(UFarmTurretDefinition& Offer);
 	bool UpdatePlacement(APlayerController& Player);
 	void Install();
+	FFarmUpgradeQuote Quote(EFarmUpgrade Stat) const;
+	bool Upgrade(EFarmUpgrade Stat, UPotatoWalletComponent& Wallet);
 	const UFarmTurretDefinition& GetOffer() const { return *Definition; }
 	FVector GetPreviewPosition() const;
 	bool HasCursor() const;
@@ -30,17 +52,18 @@ private:
 	void FindEnemy();
 
 	UPROPERTY()
-	TObjectPtr<USphereComponent> Footprint;
+	TObjectPtr<UFarmTurretTarget> Footprint;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> Model;
 
 	UPROPERTY()
-	TObjectPtr<UCameraComponent> Overview;
+	TObjectPtr<UFarmTurretDefinition> BaseOffer;
 
 	UPROPERTY()
 	TObjectPtr<UFarmTurretDefinition> Definition;
 
+	uint8 Levels[static_cast<int32>(EFarmUpgrade::Count)] = {};
 	FTimerHandle AttackTimer;
 	bool bCanInstall = false;
 };

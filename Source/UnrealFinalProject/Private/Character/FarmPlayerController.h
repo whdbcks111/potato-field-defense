@@ -10,7 +10,8 @@ class UFarmInteractionComponent;
 class UFarmWeaponDefinition;
 class UFarmWeaponInventoryComponent;
 class UFarmWeaponShop;
-class UFarmWeaponShopTarget;
+class UFarmInteractableComponent;
+enum class EFarmUpgrade : uint8;
 class UAnimMontage;
 class USkeletalMeshComponent;
 class UStaticMesh;
@@ -27,7 +28,8 @@ class AFarmPlayerController : public APlayerController
 
 public:
 	AFarmPlayerController();
-	bool OpenWeaponShop(UFarmWeaponShopTarget& Shop);
+	bool OpenFarmMenu(UFarmInteractableComponent& Target);
+	void BuyUpgrade(EFarmUpgrade Stat);
 	void CloseWeaponShop();
 	void PurchaseOrEquipWeapon(UFarmWeaponDefinition& Weapon);
 
@@ -50,7 +52,6 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<AFarmTurret> Preview;
 
-	TWeakObjectPtr<AActor> PreviousView;
 	bool bAttackHeld = false;
 
 	void DisplayHarvest(int32 Amount, int32 Total, const FVector& Position);
@@ -104,6 +105,5 @@ private:
 	TObjectPtr<UFarmWeaponAttackComponent> WeaponAttack;
 
 	TWeakObjectPtr<USkeletalMeshComponent> PlayerMesh;
-	TWeakObjectPtr<UFarmWeaponShopTarget> ActiveShop;
-	bool bCursorWasVisible = false;
+	TWeakObjectPtr<UFarmInteractableComponent> ActiveShop;
 };

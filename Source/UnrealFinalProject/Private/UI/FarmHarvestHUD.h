@@ -55,13 +55,9 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "Monster Alerts", meta = (ClampMin = "24", ClampMax = "128", Tooltip = "꼬리 여백을 포함한 말풍선 크기"))
 	float AlertSize = 80.0f;
 
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UImage> RangeDisc;
+	TWeakObjectPtr<const AFarmTurret> Placement;
 
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UImage> PlacementIcon;
-
-	UPROPERTY(meta = (BindWidgetOptional))
+	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UWidget> PlacementHint;
 
 	void UpdateWaveDisplay();

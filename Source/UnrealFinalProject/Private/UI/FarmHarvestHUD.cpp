@@ -227,6 +227,29 @@ int32 UFarmHarvestHUD::NativePaint(const FPaintArgs& Args, const FGeometry& Allo
 	const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements,
 	int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
+	if (const AFarmTurret* Ghost = Placement.Get(); Ghost && Ghost->HasCursor())
+	{
+		// 쿼터뷰 원근을 반영해 지면의 사거리 경계를 직접 투영한다.
+		TArray<FVector2D> RingPoints;
+		constexpr int32 Steps = 72;
+		RingPoints.Reserve(Steps + 1);
+		for (int32 Index = 0; Index <= Steps; ++Index)
+		{
+			const float Angle = Index * UE_TWO_PI / Steps;
+			const FVector Radius = FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0) * Ghost->GetOffer().ProjectileRange;
+			FVector2D Point;
+			if (Project(Ghost->GetPreviewPosition() + Radius, Point))
+			{
+				RingPoints.Add(Point);
+			}
+		}
+		if (RingPoints.Num() == Steps + 1)
+		{
+			const FLinearColor Color = Ghost->CanInstall() ? FLinearColor(.9f, 1, .52f) : FLinearColor(1, .035f, .055f);
+			FSlateDrawElement::MakeLines(OutDrawElements, LayerId++, AllottedGeometry.ToPaintGeometry(),
+				RingPoints, ESlateDrawEffect::None, Color, true, 3.5f);
+		}
+	}
 	const int32 BaseLayer = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements,
 		LayerId, InWidgetStyle, bParentEnabled);
 	const int32 LastLayer = PaintMonsterAlerts(AllottedGeometry, OutDrawElements, BaseLayer);
@@ -266,30 +289,6 @@ void UFarmHarvestHUD::NativeDestruct()
 
 void UFarmHarvestHUD::ShowPlacement(const AFarmTurret* Preview)
 {
-	if (!RangeDisc || !PlacementHint || !PlacementIcon)
-	{
-		return;
-	}
 	PlacementHint->SetVisibility(Preview ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-	FVector2D Center, Edge;
-	if (!Preview || !Preview->HasCursor() || !Project(Preview->GetPreviewPosition(), Center)
-		|| !Project(Preview->GetPreviewPosition() + FVector(Preview->GetOffer().ProjectileRange, 0, 0), Edge))
-	{
-		RangeDisc->SetVisibility(ESlateVisibility::Collapsed);
-		PlacementIcon->SetVisibility(ESlateVisibility::Collapsed);
-		return;
-	}
-	UCanvasPanelSlot* DiscSlot = CastChecked<UCanvasPanelSlot>(RangeDisc->Slot);
-	DiscSlot->SetSize(FVector2D(2.0 * (Edge - Center).Size()));
-	DiscSlot->SetPosition(Center);
-	RangeDisc->SetColorAndOpacity(Preview->CanInstall() ? FLinearColor::White : FLinearColor(1, .045f, .065f, 1));
-	RangeDisc->SetVisibility(ESlateVisibility::HitTestInvisible);
-	if (PlacementIcon->GetVisibility() == ESlateVisibility::Collapsed)
-	{
-		PlacementIcon->SetBrushFromTexture(Preview->GetOffer().Icon, false);
-		PlacementIcon->SetVisibility(ESlateVisibility::HitTestInvisible);
-	}
-	CastChecked<UCanvasPanelSlot>(PlacementIcon->Slot)->SetPosition(Center + FVector2D(0, -14));
-	PlacementIcon->SetColorAndOpacity(Preview->CanInstall()
-		? FLinearColor(1, 1, 1, .73f) : FLinearColor(1, .035f, .055f, .94f));
+	Placement = Preview;
 }

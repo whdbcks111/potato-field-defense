@@ -6,6 +6,7 @@
 #include "Components/TextBlock.h"
 #include "Inventory/FarmWeaponInventoryComponent.h"
 #include "Item/FarmWeaponDefinition.h"
+#include "Gameplay/FarmTurret.h"
 
 #define LOCTEXT_NAMESPACE "FarmWeaponShop"
 
@@ -23,8 +24,46 @@ void UFarmWeaponShopRow::SetOffer(UFarmWeaponDefinition& Definition)
 	PriceCount->SetText(FText::AsNumber(Definition.PotatoPrice));
 }
 
+void UFarmWeaponShopRow::SetUpgrade(AFarmTurret& Tower, EFarmUpgrade Stat, UTexture2D* Icon)
+{
+	Upgrading = &Tower;
+	UpgradeStat = Stat;
+	WeaponIcon->SetBrushFromTexture(Icon);
+}
+
+void UFarmWeaponShopRow::RefreshUpgrade(int32 PotatoCount)
+{
+	const AFarmTurret* Tower = Upgrading.Get();
+	if (!Tower)
+	{
+		OfferButton->SetIsEnabled(false);
+		return;
+	}
+	const FFarmUpgradeQuote Offer = Tower->Quote(UpgradeStat);
+	const bool bMax = Offer.Cost == 0;
+	const bool bEnough = PotatoCount >= Offer.Cost;
+	const bool bRange = UpgradeStat == EFarmUpgrade::Range;
+	const bool bSpeed = UpgradeStat == EFarmUpgrade::Speed;
+	const float Unit = bRange ? 100.f : 1.f;
+	const FText Label = bRange ? LOCTEXT("Range", "사거리") : bSpeed ? LOCTEXT("Speed", "공격 간격") : LOCTEXT("Power", "공격력");
+	const FText Suffix = bRange ? LOCTEXT("Metres", "m") : bSpeed ? LOCTEXT("Seconds", "초") : FText::GetEmpty();
+	FNumberFormattingOptions Format;
+	Format.SetMaximumFractionalDigits(2);
+	WeaponName->SetText(FText::Format(bMax ? LOCTEXT("FinalStat", "{0}  {1}{3}") : LOCTEXT("NextStat", "{0}  {1} → {2}{3}"),
+		Label, FText::AsNumber(Offer.Current / Unit, &Format), FText::AsNumber(Offer.Next / Unit, &Format), Suffix));
+	PriceGroup->SetVisibility(bMax ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+	PriceCount->SetText(FText::AsNumber(Offer.Cost));
+	OfferButton->SetIsEnabled(!bMax && bEnough);
+	OfferLabel->SetText(bMax ? LOCTEXT("Max", "최대") : bEnough ? LOCTEXT("Enhance", "강화") : LOCTEXT("NeedPotatoes", "감자 부족"));
+}
+
 void UFarmWeaponShopRow::Refresh(int32 PotatoCount, const UFarmWeaponInventoryComponent& Inventory)
 {
+	if (!Weapon)
+	{
+		RefreshUpgrade(PotatoCount);
+		return;
+	}
 	const bool bOwned = Inventory.Owns(*Weapon);
 	const bool bEquipped = Inventory.GetEquippedWeapon() == Weapon;
 	const bool bAffordable = PotatoCount >= Weapon->PotatoPrice;
@@ -48,7 +87,14 @@ void UFarmWeaponShopRow::ActivateOffer()
 {
 	if (AFarmPlayerController* Player = GetOwningPlayer<AFarmPlayerController>())
 	{
-		Player->PurchaseOrEquipWeapon(*Weapon);
+		if (Weapon)
+		{
+			Player->PurchaseOrEquipWeapon(*Weapon);
+		}
+		else if (Upgrading.IsValid())
+		{
+			Player->BuyUpgrade(UpgradeStat);
+		}
 	}
 }
 
