@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Blueprint/UserWidget.h"
+#include "Styling/SlateBrush.h"
 #include "FarmHarvestHUD.generated.h"
 
 class UCanvasPanel;
@@ -40,6 +41,17 @@ private:
 		int32 Order = 0;
 		bool bStartedFlight = false;
 	};
+
+	int32 PaintMonsterAlerts(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer) const;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Monster Alerts")
+	FSlateBrush MonsterBubble;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Monster Alerts")
+	FSlateBrush MonsterIcon;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Monster Alerts", meta = (ClampMin = "24", ClampMax = "128", Tooltip = "꼬리 여백을 포함한 말풍선 크기"))
+	float AlertSize = 80.0f;
 
 	void UpdateCounter(int32 Count);
 	void TickFlights(float DeltaTime);

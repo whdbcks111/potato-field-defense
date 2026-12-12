@@ -224,8 +224,9 @@ int32 UFarmHarvestHUD::NativePaint(const FPaintArgs& Args, const FGeometry& Allo
 	const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements,
 	int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
-	const int32 LastLayer = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements,
+	const int32 BaseLayer = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements,
 		LayerId, InWidgetStyle, bParentEnabled);
+	const int32 LastLayer = PaintMonsterAlerts(AllottedGeometry, OutDrawElements, BaseLayer);
 	if (!bPromptVisible || HoldRing->GetVisibility() == ESlateVisibility::Collapsed)
 	{
 		return LastLayer;

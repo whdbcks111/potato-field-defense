@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>화면 밖 몬스터 알림</title>
+<style>
+body { background:#f8f4df; font:16px system-ui; color:#344630; margin:30px }
+main { display:flex; align-items:center; background:#b5cf79; padding:20px; width:fit-content; border-radius:24px }
+canvas { width:128px; height:128px }
+a { color:inherit; margin-right:20px }
+</style>
+<h1>화면 밖 몬스터 알림</h1>
+<main></main>
+<p>말풍선의 중심을 축으로 회전합니다. 몬스터 얼굴은 고정합니다.</p>
+<script>
+function sprite(name, draw) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 256
+  const ctx = canvas.getContext('2d')
+  ctx.lineJoin = ctx.lineCap = 'round'
+  draw(ctx)
+  const link = document.createElement('a')
+  link.id = name
+  link.download = link.textContent = name + '.png'
+  link.href = canvas.toDataURL()
+  document.body.append(link)
+  return canvas
+}
+const bubble = sprite('T_MonsterAlertBubble', c => {
+  const path = new Path2D('M 204 108 L 246 128 L 204 148 A 79 79 0 1 1 204 108 Z')
+  for (const [width,color] of [[19,'#fff1bb'],[13,'#641520'],[4,'#ff8866']]) {
+    c.lineWidth = width
+    c.strokeStyle = color
+    c.stroke(path)
+  }
+  const red = c.createRadialGradient(106,86,5,128,128,88)
+  red.addColorStop(0,'#ff4940')
+  red.addColorStop(1,'#d91f29')
+  c.fillStyle = red
+  c.fill(path)
+})
+const face = sprite('T_MonsterAlertFace', c => {
+  c.fillStyle = 'white'
+  c.shadowColor = '#930f17'
+  c.shadowBlur = 5
+  c.shadowOffsetY = 3
+  c.fill(new Path2D('M 80 115 Q 67 89 94 72 Q 95 89 106 96 Q 128 87 150 96 Q 161 89 162 72 Q 189 89 176 115 C 203 163 169 180 128 180 C 87 180 53 163 80 115 Z'))
+  c.shadowColor = 'transparent'
+  c.fillStyle = '#a40f19'
+  c.fill(new Path2D('M 97 119 L 119 132 C 115 149 88 143 97 119 M 159 119 L 137 132 C 141 149 168 143 159 119 M 105 149 H 151 L 142 167 L 135 157 H 121 L 114 167 Z'))
+  c.strokeStyle = '#ffafa0'
+  c.lineWidth = 7
+  c.stroke(new Path2D('M 78 78 Q 89 67 106 63'))
+})
+for (const angle of [0, 45, 145, 210, 270]) {
+  const preview = document.createElement('canvas')
+  preview.width = preview.height = 256
+  const c = preview.getContext('2d')
+  c.translate(128,128)
+  c.save()
+  c.rotate(angle * Math.PI / 180)
+  c.drawImage(bubble,-128,-128)
+  c.restore()
+  c.drawImage(face,-128,-128)
+  document.querySelector('main').append(preview)
+}
+</script>
+</html>
