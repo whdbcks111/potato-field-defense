@@ -81,6 +81,7 @@ private:
 
 	double DisplayedPhaseStart = -1.0;
 	int32 DisplayedSeconds = -1;
+	int32 DisplayedRemaining = 0;
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UCanvasPanel> FlightLayer;

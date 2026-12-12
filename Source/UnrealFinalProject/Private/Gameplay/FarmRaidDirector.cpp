@@ -38,16 +38,6 @@ void AFarmRaidDirector::BeginPlay()
 
 void AFarmRaidDirector::BeginPreparation()
 {
-	GetWorldTimerManager().ClearTimer(SpawnTimer);
-	for (const auto& Entry : WaveMonsters)
-	{
-		if (AFarmMonster* Monster = Entry.Get(); Monster && Monster->GetHealth() > 0.0f)
-		{
-			Monster->Destroy();
-		}
-	}
-	WaveMonsters.Reset();
-
 	const float Duration = WaveNumber == 0 ? FirstWaveDelay : PreparationDuration;
 	if (Duration <= 0.0f)
 	{
@@ -67,11 +57,28 @@ void AFarmRaidDirector::BeginWave()
 	SpawnedCount = 0;
 	PhaseStart = GetWorld()->GetTimeSeconds();
 	PhaseEnd = PhaseStart + WaveDuration;
-	GetWorldTimerManager().SetTimer(PhaseTimer, this, &AFarmRaidDirector::BeginPreparation, WaveDuration);
+	GetWorldTimerManager().SetTimer(PhaseTimer, this, &AFarmRaidDirector::CheckWaveClear, WaveDuration);
 	// 간격이 길더라도 마지막 몬스터가 웨이브 안에 등장하도록 한다.
 	const float Interval = FMath::Min(SpawnInterval, WaveDuration / ZombieCount);
 	GetWorldTimerManager().SetTimer(SpawnTimer, this, &AFarmRaidDirector::SpawnMonster, Interval, true);
 	SpawnMonster();
+}
+
+void AFarmRaidDirector::CheckWaveClear()
+{
+	GetWorldTimerManager().ClearTimer(SpawnTimer);
+	WaveMonsters.RemoveAllSwap([](const TWeakObjectPtr<AFarmMonster>& Entry)
+	{
+		const AFarmMonster* Monster = Entry.Get();
+		return !Monster || Monster->GetHealth() <= 0.0f;
+	});
+	RemainingAfterTimeout = WaveMonsters.Num();
+	if (RemainingAfterTimeout == 0)
+	{
+		BeginPreparation();
+		return;
+	}
+	GetWorldTimerManager().SetTimer(PhaseTimer, this, &AFarmRaidDirector::CheckWaveClear, 0.1f);
 }
 
 void AFarmRaidDirector::SpawnMonster()

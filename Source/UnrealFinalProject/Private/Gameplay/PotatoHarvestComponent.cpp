@@ -81,13 +81,14 @@ void UPotatoHarvestComponent::BeginPlay()
 	Plants.Reserve(PlantTransforms.Num());
 	for (const FTransform& Transform : PlantTransforms)
 	{
-		const FPrimitiveInstanceId VisualId = Layout->AddInstanceById(Transform, false);
+		const FPrimitiveInstanceId VisualId = StageVisuals.Last()->AddInstanceById(Transform, false);
 		if (!VisualId.IsValid())
 		{
 			continue;
 		}
 		UPotatoPlantTarget* Target = NewObject<UPotatoPlantTarget>(Owner, NAME_None, RF_Transient);
 		Target->Initialize(*this);
+		Target->StageIndex = StageCount - 1;
 		Target->CropTransform = Transform;
 		Target->VisualId = VisualId;
 		Target->SetupAttachment(Layout);

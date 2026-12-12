@@ -37,10 +37,14 @@ void UFarmHarvestHUD::UpdateWaveDisplay()
 	}
 
 	const int32 Seconds = FMath::Max(0, FMath::CeilToInt32(Raid->GetPhaseEnd() - Now));
-	if (DisplayedSeconds != Seconds)
+	const int32 Remaining = Raid->GetRemainingAfterTimeout();
+	if (DisplayedSeconds != Seconds || DisplayedRemaining != Remaining)
 	{
 		DisplayedSeconds = Seconds;
-		PhaseTime->SetText(FText::AsCultureInvariant(FString::Printf(TEXT("%02d:%02d"), Seconds / 60, Seconds % 60)));
+		DisplayedRemaining = Remaining;
+		PhaseTime->SetText(Remaining > 0
+			? FText::Format(LOCTEXT("Remaining", "{0}마리"), Remaining)
+			: FText::AsCultureInvariant(FString::Printf(TEXT("%02d:%02d"), Seconds / 60, Seconds % 60)));
 	}
 
 	if (WaveBanner->IsVisible())
