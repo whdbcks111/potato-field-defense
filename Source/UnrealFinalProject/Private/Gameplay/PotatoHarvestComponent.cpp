@@ -17,6 +17,14 @@ namespace
 	constexpr int32 StageCount = 10;
 	// M_PP_FarmToon에서 작물의 외곽선에만 사용하는 스텐실 값이다.
 	constexpr int32 PotatoOutlineStencil = 17;
+	constexpr int32 RipePotatoStencil = 18;
+
+	void ApplyPlantOutline(UStaticMeshComponent& Mesh, int32 StageIndex, bool bAlive = true)
+	{
+		Mesh.SetCustomDepthStencilValue(bAlive && StageIndex == StageCount - 1 ? RipePotatoStencil : PotatoOutlineStencil);
+		Mesh.SetRenderCustomDepth(StageIndex != 0);
+	}
+
 	constexpr float HealthBarDuration = 2.1f;
 	constexpr float HealthBarHeight = 74.0f;
 	constexpr float CropBreakVisualDuration = .29f;
@@ -55,8 +63,7 @@ void UPotatoHarvestComponent::BeginPlay()
 		Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Visual->SetCanEverAffectNavigation(false);
 		Visual->SetStaticMesh(StageMeshes[Stage]);
-		Visual->SetCustomDepthStencilValue(PotatoOutlineStencil);
-		Visual->SetRenderCustomDepth(true);
+		ApplyPlantOutline(*Visual, Stage);
 		Visual->RegisterComponent();
 		StageVisuals.Add(Visual);
 	}
@@ -147,7 +154,7 @@ bool UPotatoHarvestComponent::SetPlantStage(UPotatoPlantTarget& Plant, int32 New
 	{
 		Plant.HitInstance = NextVisual;
 		Plant.HitVisual->SetStaticMesh(NextVisual->GetStaticMesh());
-		Plant.HitVisual->SetRenderCustomDepth(NewStageIndex != 0);
+		ApplyPlantOutline(*Plant.HitVisual, NewStageIndex);
 	}
 	return true;
 }
@@ -262,14 +269,14 @@ void UPotatoPlantTarget::StartHitVisual(UInstancedStaticMeshComponent& Instance,
 		HitVisual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		HitVisual->SetCanEverAffectNavigation(false);
 		HitVisual->SetStaticMesh(Instance.GetStaticMesh());
-		HitVisual->SetCustomDepthStencilValue(PotatoOutlineStencil);
-		HitVisual->SetRenderCustomDepth(StageIndex != 0);
+
 		HitVisual->SetRelativeTransform(CropTransform);
 		HitVisual->RegisterComponent();
 		HitInstance = &Instance;
 		Instance.UpdateInstanceTransformById(VisualId, GetInstanceTransform(), false, true);
 	}
 
+	ApplyPlantOutline(*HitVisual, StageIndex, HitsUntilRuined > 0);
 	HitDirection = GetAttachParent()->GetComponentTransform().InverseTransformVectorNoScale(Direction).GetSafeNormal2D();
 	HitElapsed = 0.0f;
 	HitFlash.Start(*HitVisual, FlashMaterial);

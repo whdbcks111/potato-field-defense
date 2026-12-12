@@ -58,7 +58,9 @@ UE 5.8.4의 `L_Farm` PIE에서 첫 성장 판정 뒤 48포기가 1단계와 2단
 
 `L_Farm`의 **Farm Toon Rendering** 볼륨이 밭과 지형, 가판대, 캐릭터를 포함한 화면에 공통 후처리를 적용합니다. 그림자에서는 원래 표면 색에 선명한 하늘색 `#4AA5FF`를 곱합니다. 그래서 같은 그림자 안에서도 흙길과 잔디의 색이 구분됩니다. 물체의 실루엣과 표면이 꺾이는 부분에는 짙은 남색 외곽선이 생깁니다.
 
-Content Browser의 `Content/Rendering/Toon/MI_PP_FarmToon`에서 **Shadow Tint**와 **Shadow Strength**로 그림자 색과 강도를 바꿉니다. 공용 **Outline Width** 기본값은 1.05픽셀입니다. 싹이 나온 감자 포기에는 스텐실 값 17과 **Potato Outline Width**를 사용해 바깥 윤곽을 약 2.15픽셀로 강조합니다. 다른 맵에서도 같은 스타일을 쓰려면 무한 범위 Post Process Volume에 이 인스턴스를 추가합니다.
+Content Browser의 `Content/Rendering/Toon/MI_PP_FarmToon`에서 **Shadow Tint**와 **Shadow Strength**로 그림자 색과 강도를 바꿉니다. 공용 **Outline Width** 기본값은 1.05픽셀입니다. 1단계는 흙만 보입니다. 싹이 난 2~9단계는 스텐실 17을 사용하고, 수확할 수 있는 10단계는 18을 사용합니다. 두 경우 모두 **Potato Outline Width**로 약 2.15픽셀의 어두운 선을 그립니다. 10단계에만 그 바깥에 **Ripe Outline Width** 기본값 2.1픽셀의 흰 선이 더 생깁니다. 수확해서 1단계로 돌아가거나 포기가 망가지면 흰 선이 사라집니다. 다른 맵에서도 같은 스타일을 쓰려면 무한 범위 Post Process Volume에 이 인스턴스를 추가합니다.
+
+UE 5.8.4 PIE에서 네 밭의 단계별 메시 40개를 확인했습니다. 다 자란 밭에서 한 포기를 캐자 그 자리의 흰 선이 사라졌고, 같은 위치에서 다시 자라 수확할 수 있었습니다. 두 번의 수확으로 감자 1개와 3개를 얻어 HUD에 4개가 표시됐습니다.
 
 **Farm Sun**과 **Farm Skylight**는 실시간 조명을 사용합니다. `M_FarmArtPalette`는 성장 단계의 인스턴스 메시에서 사용할 수 있도록 설정했습니다.
 
