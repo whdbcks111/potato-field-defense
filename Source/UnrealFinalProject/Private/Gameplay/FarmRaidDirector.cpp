@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "Gameplay/FarmMonsterRegistry.h"
 #include "Gameplay/FarmPerks.h"
+#include "Gameplay/FarmWaveSchedule.h"
 #include "Inventory/PotatoWalletComponent.h"
 #include "Item/FarmWeaponDefinition.h"
 #include "Gameplay/PotatoHarvestComponent.h"
@@ -97,6 +98,16 @@ void AFarmRaidDirector::StartRun(UPotatoWalletComponent& InWallet)
 	}
 }
 
+bool AFarmRaidDirector::HasBoss(int32 Number) const
+{
+	if (Number <= 0 || Number % 10 != 0)
+	{
+		return false;
+	}
+	const FFarmWave* Info = WaveInfo(Number);
+	return BossClass || (Info && Info->Boss);
+}
+
 void AFarmRaidDirector::BeginPreparation()
 {
 	if (WaveNumber > 0)
@@ -117,7 +128,8 @@ void AFarmRaidDirector::BeginPreparation()
 			Reward(4, GetActorLocation());
 		}
 	}
-	const float Duration = WaveNumber == 0 ? FirstWaveDelay : PreparationDuration;
+	const float Duration = WaveNumber == 0 ? FirstWaveDelay
+		: PreparationDuration + (HasBoss(WaveNumber + 1) ? BossPreparationBonus : 0.f);
 	if (Duration <= 0.0f)
 	{
 		BeginWave();
@@ -139,19 +151,47 @@ void AFarmRaidDirector::BeginWave()
 	GetWorld()->GetSubsystem<UFarmSoundManager>()->Music(IsBossWave() ? TEXT("Royal") : TEXT("Dash"));
 	UFarmSoundManager::Cue(this, IsBossWave() ? TEXT("Boss") : TEXT("Wave"));
 	SpawnedCount = 0;
+	const float Duration = FarmWaveSchedule::Duration(WaveNumber, WaveDuration, WaveDurationGrowth);
 	PhaseStart = GetWorld()->GetTimeSeconds();
-	PhaseEnd = PhaseStart + WaveDuration;
-	GetWorldTimerManager().SetTimer(PhaseTimer, this, &AFarmRaidDirector::CheckWaveClear, WaveDuration);
-	// 간격이 길더라도 마지막 몬스터가 웨이브 안에 등장하도록 한다.
-	WaveCount = ZombieCount + WaveNumber - 1 + (IsBossWave() ? 1 : 0);
-	const float Interval = FMath::Min(SpawnInterval * ZombieCount, WaveDuration) / WaveCount;
-	GetWorldTimerManager().SetTimer(SpawnTimer, this, &AFarmRaidDirector::SpawnMonster, Interval, true);
-	SpawnMonster();
+	PhaseEnd = PhaseStart + Duration;
+	const int32 Total = FarmWaveSchedule::RegularCount(WaveNumber, ZombieCount) + (IsBossWave() ? 1 : 0);
+	FarmWaveSchedule::Build(SpawnTimes, Total, Duration, SpawnInterval, SpawnLocations.Num());
+	GetWorldTimerManager().SetTimer(PhaseTimer, this, &AFarmRaidDirector::CheckWaveClear, Duration);
+	SpawnNextGroup();
+}
+
+void AFarmRaidDirector::SpawnNextGroup()
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (bPreparing || Now >= PhaseEnd)
+	{
+		return;
+	}
+
+	// 첫 소환 시각을 기준으로 예약해 프레임 지연이 후반 무리에 누적되지 않도록 한다.
+	const double Elapsed = Now - PhaseStart;
+	while (SpawnTimes.IsValidIndex(SpawnedCount))
+	{
+		const double Delay = SpawnTimes[SpawnedCount] - Elapsed;
+		if (Delay > 0.001)
+		{
+			GetWorldTimerManager().SetTimer(SpawnTimer, this, &AFarmRaidDirector::SpawnNextGroup, static_cast<float>(Delay));
+			return;
+		}
+		SpawnMonster();
+		++SpawnedCount;
+	}
 }
 
 void AFarmRaidDirector::CheckWaveClear()
 {
 	GetWorldTimerManager().ClearTimer(SpawnTimer);
+	// 한 프레임에 마지막 소환과 종료 시각을 모두 지났다면 예약된 무리를 먼저 반영한다.
+	while (SpawnedCount < SpawnTimes.Num())
+	{
+		SpawnMonster();
+		++SpawnedCount;
+	}
 	WaveMonsters.RemoveAllSwap([](const TWeakObjectPtr<AFarmMonster>& Entry)
 	{
 		const AFarmMonster* Monster = Entry.Get();
@@ -183,10 +223,6 @@ void AFarmRaidDirector::CheckWaveClear()
 
 void AFarmRaidDirector::SpawnMonster()
 {
-	if (bPreparing || GetWorld()->GetTimeSeconds() >= PhaseEnd)
-	{
-		return;
-	}
 	FActorSpawnParameters Spawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 	const FVector Position = GetActorTransform().TransformPosition(SpawnLocations[SpawnedCount % SpawnLocations.Num()]);
@@ -213,10 +249,6 @@ void AFarmRaidDirector::SpawnMonster()
 		const float EndlessGrowth = bEndless ? .12f * (WaveNumber - Season->Waves.Num()) : 0.f;
 		Monster->StartRaid(Plots, 1.0f + HealthGrowth * (WaveNumber - 1) + EndlessGrowth,
 			1.0f + FMath::Min(.35f, .012f * (WaveNumber - 1)));
-	}
-	if (++SpawnedCount >= WaveCount)
-	{
-		GetWorldTimerManager().ClearTimer(SpawnTimer);
 	}
 }
 

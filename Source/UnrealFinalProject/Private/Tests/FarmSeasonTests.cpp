@@ -5,6 +5,7 @@
 #include "Character/FarmMonster.h"
 #include "Engine/World.h"
 #include "Gameplay/FarmPerks.h"
+#include "Gameplay/FarmWaveSchedule.h"
 #include "Inventory/FarmWeaponInventoryComponent.h"
 #include "Inventory/PotatoWalletComponent.h"
 #include "Item/FarmGearLevels.h"
@@ -76,6 +77,41 @@ bool FFarmUpgradeTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("동일 종류의 다른 장비와 원본 보존"), Copy->Damage > Base->Damage &&
 			Copy->AttackInterval < Base->AttackInterval && Copy->ProjectileRange > Base->ProjectileRange);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmWaveScheduleTest, "Farm.Season.WaveSchedule",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FFarmWaveScheduleTest::RunTest(const FString& Parameters)
+{
+	TArray<float> Times;
+	float PreviousRate = 0.f;
+	for (int32 Wave = 1; Wave <= 40; ++Wave)
+	{
+		const float Duration = FarmWaveSchedule::Duration(Wave, 45.f, 2.f);
+		const int32 Regular = FarmWaveSchedule::RegularCount(Wave, 12);
+		const int32 Total = Regular + (Wave % 10 == 0 ? 1 : 0);
+		TestTrue(TEXT("웨이브별 초당 일반 적 증가"), Regular / Duration > PreviousRate);
+		PreviousRate = Regular / Duration;
+		FarmWaveSchedule::Build(Times, Total, Duration, 4.f, 3);
+		TestEqual(TEXT("보스 포함 편성 수"), Times.Num(), Total);
+		TestEqual(TEXT("즉시 시작"), Times[0], 0.f);
+		TestTrue(TEXT("마지막 무리도 제한 시간 안에 등장"), Times.Last() >= Duration - 4.01f && Times.Last() < Duration);
+		for (int32 Index = 1; Index < Times.Num(); ++Index)
+		{
+			if (Times[Index] < Times[Index - 1] || (Index >= 3 && Times[Index] <= Times[Index - 3]))
+			{
+				AddError(FString::Printf(TEXT("%d웨이브 소환 순서 또는 입구 중복"), Wave));
+				return false;
+			}
+		}
+	}
+	TestEqual(TEXT("30웨이브 전투 시간"), FarmWaveSchedule::Duration(30, 45.f, 2.f), 103.f);
+	TestEqual(TEXT("30웨이브 일반 적"), FarmWaveSchedule::RegularCount(30, 12), 154);
+	TestEqual(TEXT("무한 도전 일반 적 상한"), FarmWaveSchedule::RegularCount(1000, 12), 242);
+	FarmWaveSchedule::Build(Times, 8, 1.f, 4.f, 1);
+	TestTrue(TEXT("입구 하나에 짧은 웨이브"), Times.Num() == 8 && Times.Last() < 1.f);
 	return true;
 }
 

@@ -36,7 +36,7 @@ public:
 	bool HasStarted() const { return bStarted; }
 	float GetFenceYaw() const { return FenceYaw; }
 	FVector2D GetFenceHalfSize() const { return FenceHalfSize; }
-	bool IsBossWave() const { return !bPreparing && (BossClass || (WaveInfo(WaveNumber) && WaveInfo(WaveNumber)->Boss)) && WaveNumber > 0 && WaveNumber % 10 == 0; }
+	bool IsBossWave() const { return !bPreparing && HasBoss(WaveNumber); }
 	bool IsPreparing() const { return bPreparing; }
 	int32 GetWaveNumber() const { return WaveNumber; }
 	int32 GetRemainingAfterTimeout() const { return RemainingAfterTimeout; }
@@ -62,8 +62,10 @@ private:
 	bool bVictory = false;
 	bool bEndless = false;
 	bool bChoosing = false;
+	bool HasBoss(int32 Number) const;
 	void BeginPreparation();
 	void BeginWave();
+	void SpawnNextGroup();
 	void SpawnMonster();
 	void CheckWaveClear();
 	void CheckFinalBoss();
@@ -91,19 +93,25 @@ private:
 	TArray<FVector> SpawnLocations;
 
 	UPROPERTY(EditAnywhere, Category = "Raid", meta = (Units = "s", ClampMin = "0"))
-	float FirstWaveDelay = 45.0f;
+	float FirstWaveDelay = 75.0f;
 
 	UPROPERTY(EditAnywhere, Category = "Raid", meta = (Units = "s", ClampMin = "1", Tooltip = "웨이브 사이에 몬스터가 나오지 않는 시간"))
-	float PreparationDuration = 20.0f;
+	float PreparationDuration = 35.0f;
 
-	UPROPERTY(EditAnywhere, Category = "Raid", meta = (Units = "s", ClampMin = "1", Tooltip = "소환 제한 시간. 시간이 끝나면 남은 몬스터를 모두 처치해야 다음 준비가 시작된다."))
-	float WaveDuration = 30.0f;
+	UPROPERTY(EditAnywhere, Category = "Raid", meta = (Units = "s", ClampMin = "0", Tooltip = "보스가 등장하기 직전의 준비 시간에 더할 초"))
+	float BossPreparationBonus = 15.0f;
 
-	UPROPERTY(EditAnywhere, Category = "Raid", meta = (Units = "s", ClampMin = "0.1"))
+	UPROPERTY(EditAnywhere, Category = "Raid", meta = (Units = "s", ClampMin = "1", Tooltip = "첫 웨이브의 소환 제한 시간. 시간이 끝나면 남은 몬스터를 모두 처치해야 다음 준비가 시작된다."))
+	float WaveDuration = 45.0f;
+
+	UPROPERTY(EditAnywhere, Category = "Raid", meta = (Units = "s", ClampMin = "0", Tooltip = "30웨이브까지 웨이브마다 늘어나는 시간"))
+	float WaveDurationGrowth = 2.0f;
+
+	UPROPERTY(EditAnywhere, Category = "Raid", meta = (Units = "s", ClampMin = "0.1", Tooltip = "무리가 출발하는 간격의 기준값. 전투 시간 전체에 고르게 나눈다."))
 	float SpawnInterval = 4.0f;
 
-	UPROPERTY(EditAnywhere, Category = "Raid", meta = (ClampMin = "1", DisplayName = "Monster Count"))
-	int32 ZombieCount = 5;
+	UPROPERTY(EditAnywhere, Category = "Raid", meta = (ClampMin = "1", DisplayName = "First Wave Monster Count", Tooltip = "첫 웨이브의 일반 몬스터 수"))
+	int32 ZombieCount = 12;
 
 	TArray<TWeakObjectPtr<UPotatoHarvestComponent>> Plots;
 	TArray<TWeakObjectPtr<AFarmMonster>> WaveMonsters;
@@ -115,6 +123,6 @@ private:
 	bool bPreparing = false;
 	bool bStarted = false;
 	int32 SpawnedCount = 0;
-	int32 WaveCount = 0;
+	TArray<float> SpawnTimes;
 	int32 RemainingAfterTimeout = 0;
 };
