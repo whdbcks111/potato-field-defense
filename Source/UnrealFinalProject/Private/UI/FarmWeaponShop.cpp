@@ -139,7 +139,7 @@ void UFarmWeaponShop::FillUpgrades(AFarmTurret* Tower)
 		NSLOCTEXT("Farm", "UpgradeWeapon", "무기 강화"));
 	if (RecipeTip)
 	{
-		RecipeTip->SetText(Item ? FText::Format(NSLOCTEXT("Farm", "UpgradeHint", "{0}  ·  능력마다 세 번까지 강화해요"), Item->DisplayName) :
+		RecipeTip->SetText(Item ? FText::Format(NSLOCTEXT("Farm", "UpgradeHint", "{0}   능력별 최대 3단계"), Item->DisplayName) :
 			NSLOCTEXT("Farm", "MakeFirst", "무기를 만들어 장착하면 강화할 수 있어요."));
 	}
 	if (!OfferRowClass || !Item)

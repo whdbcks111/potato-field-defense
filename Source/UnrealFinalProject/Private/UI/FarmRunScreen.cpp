@@ -72,7 +72,7 @@ void UFarmRunScreen::NativeOnInitialized()
 		Audio->ToggleEffects();
 	}
 	UpdateSoundLabels();
-	Best->SetText(Progress->BestWave ? FText::Format(Progress->bCleared ? LOCTEXT("Cleared", "클리어  ·  최고 {0} 웨이브") : LOCTEXT("Best", "최고 기록   {0} 웨이브"), Progress->BestWave) :
+	Best->SetText(Progress->BestWave ? FText::Format(Progress->bCleared ? LOCTEXT("Cleared", "게임 클리어   최고 {0}웨이브") : LOCTEXT("Best", "최고 기록   {0} 웨이브"), Progress->BestWave) :
 		LOCTEXT("Welcome", "감자를 캐서 밭을 지켜요"));
 	ShowPage(EPage::Title);
 }
