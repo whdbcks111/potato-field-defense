@@ -5,12 +5,41 @@
 #include "Character/FarmMonster.h"
 #include "Engine/World.h"
 #include "Gameplay/FarmPerks.h"
+#include "Gameplay/FarmRaidDirector.h"
 #include "Gameplay/FarmWaveSchedule.h"
 #include "Inventory/FarmWeaponInventoryComponent.h"
 #include "Inventory/PotatoWalletComponent.h"
 #include "Item/FarmGearLevels.h"
 #include "Item/FarmTurretDefinition.h"
 #include "Misc/AutomationTest.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmRoadTest, "Farm.Placement.RoadClearance",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FFarmRoadTest::RunTest(const FString& Parameters)
+{
+	FFarmApproach Route;
+	const FVector Spawn(-500, 0, 79);
+	const auto Blocked = [&](double X, double Y)
+	{
+		return Route.OverlapsRoad(Spawn, FVector(X, Y, 4), 65.f);
+	};
+	TestFalse(TEXT("빈 경로"), Blocked(0, 0));
+	Route.Waypoints = { FVector::ZeroVector, FVector(0, 900, 0), FVector(1600, 900, 0),
+		FVector(1600, 0, 0), FVector(1900, 0, 0) };
+	TestTrue(TEXT("문 입구"), Blocked(-650, 0));
+	TestTrue(TEXT("굽은 길의 모퉁이"), Blocked(1750, 1050));
+	TestTrue(TEXT("받침이 길에 닿는 위치"), Blocked(800, 1160));
+	TestFalse(TEXT("길 밖 잔디"), Blocked(800, 1161));
+	TestTrue(TEXT("지름길"), Blocked(800, 190));
+	TestFalse(TEXT("지름길 옆 빈터"), Blocked(800, 200));
+	Route.bRepaired = true;
+	TestTrue(TEXT("보강한 지름길"), Blocked(800, 0));
+	Route.RoadHalfWidth = 245.f;
+	TestTrue(TEXT("폭이 넓은 북문"), Blocked(800, 1200));
+	TestFalse(TEXT("경로 종점 너머"), Blocked(2250, 0));
+	return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmCraftTest, "Farm.Crafting.MaterialsAndOwnership",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
@@ -90,14 +119,15 @@ bool FFarmWaveScheduleTest::RunTest(const FString& Parameters)
 	for (int32 Wave = 1; Wave <= 40; ++Wave)
 	{
 		const float Duration = FarmWaveSchedule::Duration(Wave, 45.f, 2.f);
-		const int32 Regular = FarmWaveSchedule::RegularCount(Wave, 12);
+		const int32 Regular = FarmWaveSchedule::RegularCount(Wave, 15);
 		const int32 Total = Regular + (Wave % 10 == 0 ? 1 : 0);
 		TestTrue(TEXT("웨이브별 초당 일반 적 증가"), Regular / Duration > PreviousRate);
 		PreviousRate = Regular / Duration;
-		FarmWaveSchedule::Build(Times, Total, Duration, 4.f, 3);
+		FarmWaveSchedule::Build(Times, Total, Duration, 8.f, 3);
 		TestEqual(TEXT("보스 포함 편성 수"), Times.Num(), Total);
 		TestEqual(TEXT("즉시 시작"), Times[0], 0.f);
-		TestTrue(TEXT("마지막 무리도 제한 시간 안에 등장"), Times.Last() >= Duration - 4.01f && Times.Last() < Duration);
+		TestTrue(TEXT("세 입구에서 동시 출발"), Times[2] == 0.f && Times[3] > 0.f && Times[4] < 1.f);
+		TestTrue(TEXT("마지막 무리도 제한 시간 안에 등장"), Times.Last() >= Duration - 16.f && Times.Last() < Duration);
 		for (int32 Index = 1; Index < Times.Num(); ++Index)
 		{
 			if (Times[Index] < Times[Index - 1] || (Index >= 3 && Times[Index] <= Times[Index - 3]))
@@ -108,8 +138,15 @@ bool FFarmWaveScheduleTest::RunTest(const FString& Parameters)
 		}
 	}
 	TestEqual(TEXT("30웨이브 전투 시간"), FarmWaveSchedule::Duration(30, 45.f, 2.f), 103.f);
-	TestEqual(TEXT("30웨이브 일반 적"), FarmWaveSchedule::RegularCount(30, 12), 154);
-	TestEqual(TEXT("무한 도전 일반 적 상한"), FarmWaveSchedule::RegularCount(1000, 12), 242);
+	TestEqual(TEXT("30웨이브 일반 적"), FarmWaveSchedule::RegularCount(30, 15), 157);
+	TestEqual(TEXT("무한 도전 일반 적 상한"), FarmWaveSchedule::RegularCount(1000, 15), 245);
+	TestTrue(TEXT("일반 몬스터보다 높은 보스 체력 배율"),
+		FarmWaveSchedule::HealthScale(10, .09f, true) > 7.f * FarmWaveSchedule::HealthScale(10, .09f, false));
+	for (const int32 Number : {10, 20, 30, 40})
+	{
+		TestEqual(TEXT("보스 행군 속도 유지"), FarmWaveSchedule::SpeedScale(Number, true), .72f);
+		TestTrue(TEXT("일반 적 가속과 분리"), FarmWaveSchedule::SpeedScale(Number, true) < .6f * FarmWaveSchedule::SpeedScale(Number, false));
+	}
 	FarmWaveSchedule::Build(Times, 8, 1.f, 4.f, 1);
 	TestTrue(TEXT("입구 하나에 짧은 웨이브"), Times.Num() == 8 && Times.Last() < 1.f);
 	return true;

@@ -12,20 +12,20 @@ function disc(x,y,w,h,color,rot=0){
   c.ellipse(x,y,w,h,rot,0,2*Math.PI)
   c.fill()
 }
-c.scale(4096/5240,4096/4160)
-c.translate(2620,2080)
+c.scale(4096/7940,4096/7140)
+c.translate(3970,3570)
 c.fillStyle='#8cad58'
-c.fillRect(-2630,-2090,5260,4180)
-for(let i=0;i<360;i++){
-  const x=span(5300),y=span(4300),r=44+rand()*135
+c.fillRect(-3980,-3580,7960,7160)
+for(let i=0;i<940;i++){
+  const x=span(8000),y=span(7200),r=44+rand()*135
   const tint=rand()<.5?'#a7c95c26':'#658f492d'
   c.globalAlpha=.52
   for(let j=0;j<7;j++)disc(x+span(r*2),y+span(r),r*.62,r*.45,tint,span(.8))
 }
 c.globalAlpha=1
 // 세 잎과 작은 꽃을 섞어 넓은 잔디에도 거리감이 보이게 한다.
-for(let i=0;i<2500;i++){
-  const x=span(5250),y=span(4190),a=rand()*Math.PI
+for(let i=0;i<6200;i++){
+  const x=span(8000),y=span(7200),a=rand()*Math.PI
   const col=rand()<.59?'#658d40a1':'#c6d974ab'
   const w=3+rand()*4
   for(let j=-1;j<2;j++){
@@ -38,7 +38,16 @@ for(let i=0;i<2500;i++){
     disc(x,y,r*.85,r*.85,'#f5b135')
   }
 }
-const lanes=[[-2800,0,2750,0,146],[450,-2250,450,2210,151],[-1100,0,-1100,1080,134]]
+const lanes=[[-4080,0,1390,0,154],[450,-1090,450,1090,151],[-1100,0,-1100,1080,134]]
+// 문에서 밭으로 가는 지름길과 그 옆으로 돌아오는 길. 단위는 cm.
+const tracks=[[[520,0],[965,820],[1500,820],[2010,-340],[2360,-340],[2860,0]],[[520,0],[970,880],[1440,880],[1870,-180],[2170,-180],[2500,0]],[[520,0],[1020,-760],[1400,-760],[1780,100],[2140,100],[2500,0]]]
+for (const [index,side] of [0,-1,1].entries()){
+  const xy=(s,t)=>side?[450-t,(3550-s)*side]:[3950-s,t]
+  const r=side?195:245
+  const route=[[-120,0],...tracks[index]]
+  for(let j=1;j<route.length;j++)lanes.push([...xy(...route[j-1]),...xy(...route[j]),r])
+  lanes.push([...xy(...route[1]),...xy(...route.at(-2)),r*.65])
+}
 for(const [width,col] of [[23,'#7b9c47'],[17,'#b2ba5a'],[8,'#c09c65'],[1,'#d0ac78'],[-16,'#dab783']]){
   for(const [x,y,X,Y,r] of lanes){
     const n=Math.ceil(Math.hypot(X-x,Y-y)/28)

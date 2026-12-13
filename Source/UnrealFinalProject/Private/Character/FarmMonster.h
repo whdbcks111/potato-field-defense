@@ -4,6 +4,7 @@
 #include "GameFramework/Character.h"
 #include "FarmMonster.generated.h"
 
+class AFarmRaidDirector;
 class UAnimSequenceBase;
 class UFarmCropHealthBar;
 class UFarmCombatEffects;
@@ -40,6 +41,7 @@ public:
 	void Push(float Distance, FVector Direction);
 	const TArray<FFarmWarning>& GetWarnings() const { return Warnings; }
 	float GetWindupProgress() const;
+	void FollowApproach(AFarmRaidDirector& Raid, int32 Entrance, bool bUseShortcut);
 	void StartRaid(const TArray<TWeakObjectPtr<UPotatoHarvestComponent>>& InPlots, float HealthScale, float SpeedScale);
 
 	UFUNCTION(BlueprintPure, Category = "Monster")
@@ -66,6 +68,14 @@ protected:
 
 private:
 	void FindPlant();
+	bool FollowRoad();
+	void WalkTowards(const FVector& Direction);
+
+	TWeakObjectPtr<AFarmRaidDirector> RouteOwner;
+	int32 EntranceIndex = INDEX_NONE;
+	int32 WaypointIndex = 0;
+	bool bShortcut = false;
+	double NextTowerPush = 0.;
 	void AdvanceTraits(double Now);
 	void Telegraph(const UPotatoPlantTarget& Plant);
 	void UpdatePace(double Now);
@@ -132,6 +142,7 @@ private:
 	float HealthBarGap = 24.0f;
 
 	TWeakObjectPtr<UFarmCropHealthBar> HealthBar;
+	TWeakObjectPtr<class UWidgetComponent> HealthIndicator;
 	TArray<TWeakObjectPtr<UPotatoHarvestComponent>> Plots;
 	TWeakObjectPtr<UPotatoHarvestComponent> TargetPlot;
 	TWeakObjectPtr<UPotatoPlantTarget> TargetPlant;

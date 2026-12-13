@@ -89,7 +89,7 @@ bool AFarmTurret::UpdatePlacement(APlayerController& Player)
 	Model->SetVisibility(true);
 	const FVector Local = FRotator(0, Farm->GetFenceYaw(), 0).UnrotateVector(Location - Farm->GetActorLocation());
 	const bool bValid = FMath::Abs(Local.X) + BaseRadius + 40 < HalfSize.X
-		&& FMath::Abs(Local.Y) + BaseRadius + 40 < HalfSize.Y && IsFree(Location);
+		&& FMath::Abs(Local.Y) + BaseRadius + 40 < HalfSize.Y && Farm->IsClearOfRoads(Location, BaseRadius) && IsFree(Location);
 	if (bValid != bCanInstall)
 	{
 		bCanInstall = bValid;

@@ -108,6 +108,90 @@ bool AFarmRaidDirector::HasBoss(int32 Number) const
 	return BossClass || (Info && Info->Boss);
 }
 
+bool AFarmRaidDirector::RepairFence(int32 Index)
+{
+	if (!HasAuthority() || !Wallet.IsValid() || !Approaches.IsValidIndex(Index) || bVictory || !GetPlantCount())
+	{
+		return false;
+	}
+	FFarmApproach& Route = Approaches[Index];
+	if (Route.bRepaired || Route.Fence.IsEmpty() || Route.Fence.ContainsByPredicate([](const AActor* Part) { return !IsValid(Part); })
+		|| RepairPrice < 1 || !Wallet->TrySpend(RepairPrice))
+	{
+		return false;
+	}
+	Route.bRepaired = true;
+	for (AActor* Part : Route.Fence)
+	{
+		Part->SetActorHiddenInGame(false);
+	}
+	return true;
+}
+
+bool FFarmApproach::OverlapsRoad(const FVector& Spawn, const FVector& Position, float Radius) const
+{
+	if (Waypoints.IsEmpty())
+	{
+		return false;
+	}
+
+	const FVector2D Point(Position);
+	const auto Touches = [Point, Radius](const FVector& A, const FVector& B, float HalfWidth)
+	{
+		const FVector2D Nearest = FMath::ClosestPointOnSegment2D(Point, FVector2D(A), FVector2D(B));
+		return (Point - Nearest).SizeSquared() <= FMath::Square(double(HalfWidth) + Radius);
+	};
+
+	// 출발점 뒤쪽 문턱까지 진입로로 남겨 둔다.
+	FVector Previous = Spawn + (Spawn - Waypoints[0]).GetSafeNormal2D() * RoadHalfWidth;
+	for (const FVector& Next : Waypoints)
+	{
+		if (Touches(Previous, Next, RoadHalfWidth))
+		{
+			return true;
+		}
+		Previous = Next;
+	}
+
+	// 지름길은 보강 후에도 남아 있는 적이 통과한다. 지면 원본과 같은 폭을 쓴다.
+	return Waypoints.Num() > 3 && Touches(Waypoints[0], Waypoints.Last(1), RoadHalfWidth * .65f);
+}
+
+bool AFarmRaidDirector::IsClearOfRoads(const FVector& Position, float Radius) const
+{
+	for (int32 Index = 0; Index < Approaches.Num() && Index < SpawnLocations.Num(); ++Index)
+	{
+		const FVector Spawn = GetActorTransform().TransformPosition(SpawnLocations[Index]);
+		if (Approaches[Index].OverlapsRoad(Spawn, Position, Radius))
+		{
+			return false;
+		}
+	}
+	for (const AActor* Rail : RoadFences)
+	{
+		if (!IsValid(Rail))
+		{
+			continue;
+		}
+		const FVector Offset = Rail->GetActorRotation().UnrotateVector(Position - Rail->GetActorLocation());
+		if (FMath::Abs(Offset.Y) < 95. && FMath::Abs(Offset.X) < 121. * Rail->GetActorScale3D().X + 86.)
+		{
+			return false;
+		}
+	}
+	for (const FFarmApproach& Route : Approaches)
+	{
+		for (const AActor* Part : Route.Fence)
+		{
+			if (IsValid(Part) && FVector::DistSquared2D(Position, Part->GetActorLocation()) < FMath::Square(182.))
+			{
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
 void AFarmRaidDirector::BeginPreparation()
 {
 	if (WaveNumber > 0)
@@ -225,7 +309,8 @@ void AFarmRaidDirector::SpawnMonster()
 {
 	FActorSpawnParameters Spawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-	const FVector Position = GetActorTransform().TransformPosition(SpawnLocations[SpawnedCount % SpawnLocations.Num()]);
+	const int32 Entrance = SpawnedCount % SpawnLocations.Num();
+	const FVector Position = GetActorTransform().TransformPosition(SpawnLocations[Entrance]);
 	const int32 Index = SpawnedCount - (IsBossWave() ? 1 : 0);
 	const FFarmWave* Info = WaveInfo(WaveNumber);
 	const auto& Order = Info && !Info->Order.IsEmpty() ? Info->Order : MonsterSequence;
@@ -247,8 +332,10 @@ void AFarmRaidDirector::SpawnMonster()
 		const bool bElite = Index >= 0 && Info && Info->EliteInterval > 0 && (Index + 1) % Info->EliteInterval == 0;
 		Monster->SetRank(Index < 0, bElite);
 		const float EndlessGrowth = bEndless ? .12f * (WaveNumber - Season->Waves.Num()) : 0.f;
-		Monster->StartRaid(Plots, 1.0f + HealthGrowth * (WaveNumber - 1) + EndlessGrowth,
-			1.0f + FMath::Min(.35f, .012f * (WaveNumber - 1)));
+		const bool bShortcut = (SpawnedCount / SpawnLocations.Num() + WaveNumber + Entrance) % 2 == 0;
+		Monster->FollowApproach(*this, Entrance, bShortcut);
+		Monster->StartRaid(Plots, FarmWaveSchedule::HealthScale(WaveNumber, HealthGrowth, Index < 0) + EndlessGrowth,
+			FarmWaveSchedule::SpeedScale(WaveNumber, Index < 0));
 	}
 }
 
@@ -271,7 +358,8 @@ void AFarmRaidDirector::CheckFinalBoss()
 	bFinalBattle = true;
 	WaveMonsters.Add(Root);
 	Root->SetRank(true, false);
-	Root->StartRaid(Plots, 1.f + HealthGrowth * (WaveNumber - 1), 1.f);
+	Root->FollowApproach(*this, SpawnLocations.Num() - 1, true);
+	Root->StartRaid(Plots, FarmWaveSchedule::HealthScale(WaveNumber, HealthGrowth, true), FarmWaveSchedule::SpeedScale(WaveNumber, true));
 	auto* Audio = GetWorld()->GetSubsystem<UFarmSoundManager>();
 	Audio->Music(TEXT("Roots"));
 }

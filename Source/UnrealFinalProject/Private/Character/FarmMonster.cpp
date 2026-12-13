@@ -59,6 +59,7 @@ void AFarmMonster::BeginPlay()
 		const float Height = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() + HealthBarGap;
 		if (UWidgetComponent* Indicator = UFarmCropHealthBar::CreateIndicator(*GetCapsuleComponent(), HealthBarClass, Height))
 		{
+			HealthIndicator = Indicator;
 			HealthBar = Cast<UFarmCropHealthBar>(Indicator->GetUserWidgetObject());
 			if (HealthBar.IsValid())
 			{
@@ -138,8 +139,55 @@ void AFarmMonster::Tick(float DeltaSeconds)
 	UpdateBehavior(DeltaSeconds);
 }
 
+void AFarmMonster::FollowApproach(AFarmRaidDirector& Raid, int32 Entrance, bool bUseShortcut)
+{
+	RouteOwner = &Raid;
+	EntranceIndex = Entrance;
+	bShortcut = bUseShortcut;
+}
+
+void AFarmMonster::WalkTowards(const FVector& Direction)
+{
+	AddMovementInput(Direction);
+	if (!bPlayingWalk && WalkAnimation)
+	{
+		GetMesh()->PlayAnimation(WalkAnimation, true);
+		GetMesh()->SetPlayRate(GetCharacterMovement()->MaxWalkSpeed / 135.0f);
+		bPlayingWalk = true;
+	}
+}
+
+bool AFarmMonster::FollowRoad()
+{
+	const AFarmRaidDirector* Raid = RouteOwner.Get();
+	if (!Raid || !Raid->GetApproaches().IsValidIndex(EntranceIndex))
+	{
+		return false;
+	}
+	const FFarmApproach& Route = Raid->GetApproaches()[EntranceIndex];
+	while (Route.Waypoints.IsValidIndex(WaypointIndex))
+	{
+		const FVector Delta = Route.Waypoints[WaypointIndex] - GetActorLocation();
+		if (Delta.SizeSquared2D() > FMath::Square(64.))
+		{
+			WalkTowards(Delta.GetSafeNormal2D());
+			return true;
+		}
+		// 갈림길을 이미 지난 적은 보강해도 되돌아가지 않는다.
+		WaypointIndex = WaypointIndex == 0 && bShortcut && !Route.bRepaired && Route.Waypoints.Num() > 3
+			? Route.Waypoints.Num() - 2 : WaypointIndex + 1;
+	}
+	RouteOwner.Reset();
+	FindPlant();
+	return false;
+}
+
 void AFarmMonster::UpdateBehavior(float DeltaSeconds)
 {
+	if (FollowRoad())
+	{
+		return;
+	}
 	if ((!TargetPlant.IsValid() || !TargetPlant->IsPlantAlive()) && Warnings.IsEmpty())
 	{
 		FindPlant();
@@ -178,13 +226,7 @@ void AFarmMonster::UpdateBehavior(float DeltaSeconds)
 	if (Offset.SizeSquared2D() > FMath::Square(AttackRange))
 	{
 		ImpactAt = 0.0;
-		AddMovementInput(Direction);
-		if (!bPlayingWalk && WalkAnimation)
-		{
-			GetMesh()->PlayAnimation(WalkAnimation, true);
-			GetMesh()->SetPlayRate(GetCharacterMovement()->MaxWalkSpeed / 135.0f);
-			bPlayingWalk = true;
-		}
+		WalkTowards(Direction);
 		return;
 	}
 
@@ -278,8 +320,12 @@ float AFarmMonster::TakeDamage(float DamageAmount, const FDamageEvent& DamageEve
 	}
 	// 포탑은 약하게 밀지만 이미 시작한 작물 공격은 끊지 않는다.
 	const bool bTowerHit = DamageCauser && Cast<AFarmTurret>(DamageCauser->GetOwner());
-	if (DamageCauser != this && PushScale > 0.0f && (!bTowerHit || ImpactAt <= 0.0))
+	if (DamageCauser != this && PushScale > 0.0f && (!bTowerHit || (ImpactAt <= 0.0 && !bBoss && GetWorld()->GetTimeSeconds() >= NextTowerPush)))
 	{
+		if (bTowerHit)
+		{
+			NextTowerPush = GetWorld()->GetTimeSeconds() + 1.2;
+		}
 		const float Distance = bTowerHit ? 10.f : FMath::Lerp(56.f, 86.f, FMath::Clamp(Applied - 1.f, 0.f, 1.f));
 		Warnings.Reset();
 		KnockbackOffset = Away * Distance * PushScale;

@@ -9,6 +9,29 @@ class AFarmMonster;
 class UPotatoHarvestComponent;
 class UPotatoWalletComponent;
 
+USTRUCT()
+struct FFarmApproach
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditInstanceOnly, Category = "Route")
+	FText Name;
+
+	// 첫 지점은 갈림길, 끝에서 두 번째는 합류 지점이다.
+	UPROPERTY(EditInstanceOnly, Category = "Route")
+	TArray<FVector> Waypoints;
+
+	UPROPERTY(EditInstanceOnly, Category = "Route", meta = (ClampMin = "1", Units = "cm", ToolTip = "길 중심선부터 가장자리까지의 거리"))
+	float RoadHalfWidth = 195.f;
+
+	bool OverlapsRoad(const FVector& Spawn, const FVector& Position, float Radius) const;
+
+	UPROPERTY(EditInstanceOnly, Category = "Route")
+	TArray<TObjectPtr<AActor>> Fence;
+
+	bool bRepaired = false;
+};
+
 UCLASS()
 class AFarmRaidDirector : public AActor
 {
@@ -30,6 +53,11 @@ public:
 	const UFarmSeason* GetSeason() const { return Season; }
 	const FFarmWave* WaveInfo(int32 Number) const;
 	FText GetBossTitle() const;
+	const TArray<FFarmApproach>& GetApproaches() const { return Approaches; }
+	bool RepairFence(int32 Index);
+	int32 GetRepairPrice() const { return RepairPrice; }
+	UTexture2D* GetFenceIcon() const { return FenceIcon; }
+	bool IsClearOfRoads(const FVector& Position, float Radius) const;
 	void StrikeArea(FVector Center, float Radius);
 	int32 GetPlantCount() const;
 	const TArray<TWeakObjectPtr<UPotatoHarvestComponent>>& GetPlots() const { return Plots; }
@@ -81,7 +109,7 @@ private:
 	TSubclassOf<AFarmMonster> BossClass;
 
 	UPROPERTY(EditAnywhere, Category = "Raid", meta = (ClampMin = "0", Tooltip = "웨이브마다 기본 체력에 더하는 비율"))
-	float HealthGrowth = 0.07f;
+	float HealthGrowth = 0.09f;
 
 	UPROPERTY(EditAnywhere, Category = "Raid", meta = (Tooltip = "유효한 클래스만 순서대로 반복한다. 같은 종류를 여러 번 배치할 수 있다."))
 	TArray<TSubclassOf<AFarmMonster>> MonsterSequence;
@@ -91,6 +119,18 @@ private:
 
 	UPROPERTY(EditInstanceOnly, Category = "Raid", meta = (MakeEditWidget, Tooltip = "울타리 문 안쪽, 밭으로 가는 길과 연결된 출발점"))
 	TArray<FVector> SpawnLocations;
+
+	UPROPERTY(EditInstanceOnly, Category = "Raid", meta = (TitleProperty = "Name", ToolTip = "출발점 순서에 맞춘 길목과 지름길 울타리"))
+	TArray<FFarmApproach> Approaches;
+
+	UPROPERTY(EditInstanceOnly, Category = "Raid", meta = (ToolTip = "길목 울타리와 포탑이 겹치지 않도록 배치에서 제외할 구간"))
+	TArray<TObjectPtr<AActor>> RoadFences;
+
+	UPROPERTY(EditInstanceOnly, Category = "Raid")
+	TObjectPtr<UTexture2D> FenceIcon;
+
+	UPROPERTY(EditAnywhere, Category = "Raid", meta = (ClampMin = "1", ToolTip = "지름길 한 곳을 보강하는 감자 수"))
+	int32 RepairPrice = 8;
 
 	UPROPERTY(EditAnywhere, Category = "Raid", meta = (Units = "s", ClampMin = "0"))
 	float FirstWaveDelay = 75.0f;
@@ -108,10 +148,10 @@ private:
 	float WaveDurationGrowth = 2.0f;
 
 	UPROPERTY(EditAnywhere, Category = "Raid", meta = (Units = "s", ClampMin = "0.1", Tooltip = "무리가 출발하는 간격의 기준값. 전투 시간 전체에 고르게 나눈다."))
-	float SpawnInterval = 4.0f;
+	float SpawnInterval = 8.0f;
 
 	UPROPERTY(EditAnywhere, Category = "Raid", meta = (ClampMin = "1", DisplayName = "First Wave Monster Count", Tooltip = "첫 웨이브의 일반 몬스터 수"))
-	int32 ZombieCount = 12;
+	int32 ZombieCount = 15;
 
 	TArray<TWeakObjectPtr<UPotatoHarvestComponent>> Plots;
 	TArray<TWeakObjectPtr<AFarmMonster>> WaveMonsters;

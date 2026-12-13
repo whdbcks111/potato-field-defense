@@ -3,6 +3,10 @@
 #include "Audio/FarmSoundManager.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Effects/FarmImpactBurst.h"
+#include "Effects/FarmSeedImpact.h"
+#include "Effects/FarmCombatEffects.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/WidgetComponent.h"
 #include "Engine/DamageEvents.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Gameplay/FarmMonsterRegistry.h"
@@ -18,10 +22,22 @@ void AFarmMonster::SetRank(bool bInBoss, bool bInElite)
 {
 	bBoss = bInBoss;
 	UFarmSoundManager::Cue(this, EntranceCue, bBoss ? .54f : bInElite ? .24f : .16f, bInElite ? .88f : 1.f);
-	bElite = bInElite;
-	if (bElite)
+	bElite = bInElite && !bBoss;
+	if (!bBoss && !bElite)
 	{
-		SetActorScale3D(FVector(1.22f));
+		return;
+	}
+	const float OldHeight = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const float Scale = bBoss ? (Trait == EFarmTrait::Root ? 1.45f : 1.78f) : 1.22f;
+	SetActorScale3D(FVector(Scale));
+	// 발을 지면에 고정하고 머리 위로 체력바를 올린다. 공격 예고는 월드 좌표를 유지한다.
+	AddActorWorldOffset(FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - OldHeight));
+	if (bBoss && HealthIndicator.IsValid())
+	{
+		const FBoxSphereBounds& Bounds = BodyVisual()->Bounds;
+		const double Top = Bounds.Origin.Z + Bounds.BoxExtent.Z - GetActorLocation().Z;
+		const double Height = FMath::Max(Top / Scale, 185.) + HealthBarGap;
+		HealthIndicator->SetRelativeLocation(FVector(0, 0, Height));
 	}
 }
 
