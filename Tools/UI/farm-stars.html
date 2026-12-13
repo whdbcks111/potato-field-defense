@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>포탑 강화 단계</title>
+<style>
+body {margin:0; background:#567747; color:#fffbe2; font:bold 15px system-ui}
+main {display:grid; grid-template-columns:repeat(3,1fr); width:480px; gap:10px; padding:16px}
+a {display:grid; justify-items:center; gap:7px; padding:10px 0; background:#365934; border-radius:16px; color:inherit; text-decoration:none}
+canvas {width:84px; height:28px}
+</style>
+<main></main>
+<script>
+const tiers = [
+  ['White',['#ffffff','#ffffff','#d5e9ff']],
+  ['Green',['#deffa6','#64ef58','#15b43b']],
+  ['Pink',['#ffe1ee','#ff80c3','#f0368c']]
+]
+const sparkle = new Path2D('M-1 -10 Q0 -12.3 1 -10 Q3 -3 9.7 -1 Q12 0 9.7 1 Q3 3 1 10 Q0 12.3 -1 10 Q-3 3 -9.7 1 Q-12 0 -9.7 -1 Q-3 -3 -1 -10Z')
+const pentagon = new Path2D('M-1.6 -8.6 Q0 -11.8 1.6 -8.6 L4 -4.5 L8.6 -3.8 Q11.7 -3.2 9.4 -0.7 L6 2.6 L6.8 7.3 Q7.3 10.5 4.5 9 L0 6.8 L-4.5 9 Q-7.3 10.5 -6.8 7.3 L-6 2.6 L-9.4 -0.7 Q-11.7 -3.2 -8.6 -3.8 L-4 -4.5 Z')
+function drawStar(ctx,star,palette) {
+  ctx.save()
+  ctx.scale(2,2)
+  ctx.translate(14,14)
+  ctx.lineJoin='round'
+  ctx.strokeStyle='#442820'
+  ctx.lineWidth=3.6
+  ctx.stroke(star)
+  const gradient=ctx.createLinearGradient(0,-9,0,9)
+  palette.forEach((c,i)=>gradient.addColorStop([0,.43,1][i],c))
+  ctx.fillStyle=gradient
+  ctx.fill(star)
+  ctx.clip(star)
+  ctx.lineWidth=1.9
+  ctx.strokeStyle='#fff9d4bc'
+  ctx.stroke(star)
+  ctx.fillStyle='#ffffffdc'
+  ctx.beginPath()
+  ctx.ellipse(-1,-4.8,1.1,2.3,.55,0,Math.PI*2)
+  ctx.fill()
+  ctx.restore()
+}
+tiers.forEach(([name,palette],tier)=>{
+  const sprite=document.createElement('canvas')
+  sprite.width=sprite.height=56
+  drawStar(sprite.getContext('2d'),tier===0?sparkle:pentagon,palette)
+  for(let count=1;count<=3;count++){
+    const link=document.createElement('a')
+    const canvas=document.createElement('canvas')
+    canvas.width=168
+    canvas.height=56
+    const ctx=canvas.getContext('2d')
+    for(let i=0;i<count;i++)ctx.drawImage(sprite,(3-count)*28+i*56,0)
+    link.download='T_TowerStar'+name+'.png'
+    link.href=sprite.toDataURL()
+    link.append(canvas,'강화 '+(tier*3+count)+'회')
+    document.querySelector('main').appendChild(link)
+  }
+})
+</script>
+</html>

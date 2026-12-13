@@ -23,7 +23,8 @@ public:
 	bool CanInteract(const APawn& Pawn, const UFarmInteractableComponent& Target) const;
 
 private:
-	void FindTarget(const APawn& Pawn);
+	void SetTarget(UFarmInteractableComponent* Target);
+	void FindTarget(const APlayerController& Player, const APawn& Pawn);
 
 	TWeakObjectPtr<UFarmInteractableComponent> FocusedTarget;
 	TWeakObjectPtr<UFarmInteractableComponent> HeldTarget;

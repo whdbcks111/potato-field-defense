@@ -95,6 +95,7 @@ private:
 	float NormalArmLength = 0.f;
 	float CameraScale = 1.f;
 
+	bool CanUseFarmMenu(const UFarmInteractableComponent& Target) const;
 	void RestoreInput();
 
 	UPROPERTY(Transient)

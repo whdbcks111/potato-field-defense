@@ -6,7 +6,10 @@
 #include "Components/SphereComponent.h"
 #include "Effects/FarmSeedImpact.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/OverlapResult.h"
+#include "SceneView.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Gameplay/FarmMonsterRegistry.h"
@@ -28,6 +31,26 @@ UFarmTurretTarget::UFarmTurretTarget()
 	InitSphereRadius(BaseRadius);
 	InteractionRange = 180.0f;
 	HoldDuration = 0.0f;
+}
+
+bool UFarmTurretTarget::IsAvailable() const
+{
+	return IsQueryCollisionEnabled() && IsValid(GetOwner()) && !GetOwner()->IsActorBeingDestroyed();
+}
+
+void UFarmTurretTarget::SetInteractionFocus(bool bFocused)
+{
+	if (auto* Tower = Cast<AFarmTurret>(GetOwner()))
+	{
+		Tower->Highlight(bFocused);
+	}
+}
+
+void AFarmTurret::Highlight(bool bFocused)
+{
+	// M_PP_FarmToon에서 17·18은 작물, 19는 선택된 포탑에 쓴다.
+	Model->SetCustomDepthStencilValue(bFocused ? 19 : 0);
+	Model->SetRenderCustomDepth(bFocused);
 }
 
 FText UFarmTurretTarget::GetInteractionText() const
@@ -140,6 +163,67 @@ bool AFarmTurret::IsFree(const FVector& Location) const
 		}
 	}
 	return true;
+}
+
+UFarmTurretTarget* AFarmTurret::FindUpgradeTargetAtCursor(const APlayerController& Player)
+{
+	const auto* Registry = Player.GetWorld()->GetSubsystem<UFarmMonsterRegistry>();
+	const ULocalPlayer* Local = Player.GetLocalPlayer();
+	float X, Y;
+	if (!Registry || Registry->GetTowers().IsEmpty() || !Local || !Local->ViewportClient || !Player.GetMousePosition(X, Y))
+	{
+		return nullptr;
+	}
+
+	FSceneViewProjectionData View;
+	FViewport* Viewport = Local->ViewportClient->Viewport;
+	if (!Viewport || !Local->GetProjectionData(Viewport, View))
+	{
+		return nullptr;
+	}
+	const FIntRect& Rect = View.GetConstrainedViewRect();
+	if (!Rect.Contains(FIntPoint(FMath::FloorToInt(X), FMath::FloorToInt(Y))))
+	{
+		return nullptr;
+	}
+
+	// 투영은 한 번 준비하고, 모델 크기에 커서 여유를 더해 화면에서 가장 가까운 한 기를 고른다.
+	const FMatrix Projection = View.ComputeViewProjectionMatrix();
+	const double Padding = FMath::Clamp(Rect.Height() * .016, 8., 24.);
+	const double FocalLength = .5 * Rect.Width() * View.ProjectionMatrix.M[0][0];
+	const FVector2D Cursor(X, Y);
+	double BestDistance = TNumericLimits<double>::Max();
+	UFarmTurretTarget* Best = nullptr;
+	for (const auto& WeakTower : Registry->GetTowers())
+	{
+		const AFarmTurret* Tower = WeakTower.Get();
+		if (!Tower || !Tower->Footprint->IsAvailable() || Tower->IsHidden() || !Tower->Model->IsVisible())
+		{
+			continue;
+		}
+		const FBoxSphereBounds& Bounds = Tower->Model->Bounds;
+		const FVector4 Clip = Projection.TransformFVector4(FVector4(Bounds.Origin, 1.));
+		if (Clip.W <= 0 || FMath::Abs(Clip.X) > Clip.W || FMath::Abs(Clip.Y) > Clip.W)
+		{
+			continue;
+		}
+
+		const FVector2D Center(Rect.Min.X + .5 * Rect.Width() * (1. + Clip.X / Clip.W),
+			Rect.Min.Y + .5 * Rect.Height() * (1. - Clip.Y / Clip.W));
+		const double Radius = Bounds.BoxExtent.GetMax() * FocalLength / Clip.W + Padding;
+		const double Distance = FVector2D::DistSquared(Cursor, Center);
+		if (Distance <= FMath::Square(Radius) && Distance < BestDistance)
+		{
+			Best = Tower->Footprint;
+			BestDistance = Distance;
+		}
+	}
+	return Best;
+}
+
+FVector AFarmTurret::GetStarAnchor() const
+{
+	return Model->Bounds.Origin + FVector::UpVector * Model->Bounds.BoxExtent.Z;
 }
 
 void AFarmTurret::Install()
@@ -285,6 +369,7 @@ bool AFarmTurret::Upgrade(EFarmUpgrade Stat, UPotatoWalletComponent& Wallet)
 	{
 		return false;
 	}
+	LevelChangedAt = GetWorld()->GetTimeSeconds();
 	if (Stat == EFarmUpgrade::Range)
 	{
 		GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->RefreshCultivation(*this);

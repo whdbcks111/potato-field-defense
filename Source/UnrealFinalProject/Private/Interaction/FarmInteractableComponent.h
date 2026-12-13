@@ -17,6 +17,7 @@ public:
 	virtual float GetHoldDuration() const { return HoldDuration; }
 	virtual FVector GetInteractionPoint(const FVector& Origin) const { return GetComponentLocation(); }
 	virtual FText GetInteractionText() const;
+	virtual void SetInteractionFocus(bool bFocused) {}
 	virtual bool IsAvailable() const { return true; }
 	virtual bool TryInteract(APlayerController& Player) { return false; }
 

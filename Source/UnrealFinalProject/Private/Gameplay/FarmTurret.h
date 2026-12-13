@@ -15,6 +15,8 @@ class UFarmTurretTarget : public UFarmInteractableComponent
 
 public:
 	UFarmTurretTarget();
+	virtual bool IsAvailable() const override;
+	virtual void SetInteractionFocus(bool bFocused) override;
 	virtual FText GetInteractionText() const override;
 	virtual bool TryInteract(APlayerController& Player) override;
 };
@@ -26,12 +28,17 @@ class AFarmTurret : public AActor
 
 public:
 	AFarmTurret();
+	static UFarmTurretTarget* FindUpgradeTargetAtCursor(const APlayerController& Player);
 	bool BeginPlacement(UFarmTurretDefinition& Offer);
 	bool UpdatePlacement(APlayerController& Player);
 	void Install();
+	void Highlight(bool bFocused);
 	FFarmUpgradeQuote Quote(EFarmUpgrade Stat) const;
 	bool Upgrade(EFarmUpgrade Stat, UPotatoWalletComponent& Wallet);
 	const UFarmTurretDefinition& GetOffer() const { return *Definition; }
+	int32 GetUpgradeCount() const { return Levels.GetTotalLevel(); }
+	FVector GetStarAnchor() const;
+	float GetLevelChangedAt() const { return LevelChangedAt; }
 	FVector GetPreviewPosition() const;
 	bool HasCursor() const;
 	bool CanInstall() const { return bCanInstall; }
@@ -60,6 +67,7 @@ private:
 	TObjectPtr<UFarmTurretDefinition> Definition;
 
 	FFarmGearLevels Levels;
+	float LevelChangedAt = 0.f;
 	FTimerHandle AttackTimer;
 	bool bCanInstall = false;
 };

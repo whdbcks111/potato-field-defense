@@ -51,6 +51,14 @@ private:
 
 	friend class SFarmGroundLayer;
 	int32 PaintGround(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer) const;
+	int32 PaintTowerStars(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer) const;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Turrets", meta = (ToolTip = "강화 단계별 별 모양 (흰 사각별, 초록 오각별, 분홍 오각별)"))
+	TArray<FSlateBrush> TowerStars;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Turrets", meta = (ClampMin = "42", ClampMax = "120", ToolTip = "별 세 개를 한 줄로 놓았을 때의 너비"))
+	float TowerStarsWidth = 84.f;
+
 	int32 PaintWarnings(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer) const;
 	int32 PaintMonsterAlerts(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer) const;
 

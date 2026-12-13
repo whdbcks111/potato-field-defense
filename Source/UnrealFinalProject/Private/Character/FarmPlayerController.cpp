@@ -125,6 +125,7 @@ void AFarmPlayerController::SetMenuOpen(bool bOpen)
 	{
 		EndAttack();
 		StopInteraction();
+		Interaction->Reset();
 		CloseWeaponShop();
 		FinishPlacement(false);
 		SetIgnoreMoveInput(true);
@@ -200,8 +201,7 @@ void AFarmPlayerController::PlayerTick(float DeltaTime)
 	if (WeaponShop)
 	{
 		const auto* Shop = ActiveShop.Get();
-		const APawn* ControlledPawn = GetPawn();
-		if (Shop && ControlledPawn && Interaction->CanInteract(*ControlledPawn, *Shop))
+		if (Shop && CanUseFarmMenu(*Shop))
 		{
 			return;
 		}
@@ -294,10 +294,23 @@ void AFarmPlayerController::DisplayHarvest(int32 Amount, int32 Total, const FVec
 	}
 }
 
+bool AFarmPlayerController::CanUseFarmMenu(const UFarmInteractableComponent& Target) const
+{
+	if (!GetPawn() || bMenuOpen || Preview)
+	{
+		return false;
+	}
+	if (Target.IsA<UFarmTurretTarget>())
+	{
+		// 열 때 고른 한 기만 유지한다. 강화 버튼으로 커서를 옮겨도 대상은 바뀌지 않는다.
+		return Target.IsAvailable() && (WeaponShop ? ActiveShop.Get() == &Target : Interaction->GetFocusedTarget() == &Target);
+	}
+	return Interaction->CanInteract(*GetPawn(), Target);
+}
+
 bool AFarmPlayerController::OpenFarmMenu(UFarmInteractableComponent& Shop)
 {
-	const APawn* ControlledPawn = GetPawn();
-	if (!IsLocalController() || Preview || WeaponShop || !WeaponShopClass || !ControlledPawn || !Interaction->CanInteract(*ControlledPawn, Shop))
+	if (!IsLocalController() || WeaponShop || !WeaponShopClass || !CanUseFarmMenu(Shop))
 	{
 		return false;
 	}
@@ -395,7 +408,7 @@ void AFarmPlayerController::BuyUpgrade(EFarmUpgrade Stat)
 	const auto* Target = ActiveShop.Get();
 	auto* Tower = Target ? Cast<AFarmTurret>(Target->GetOwner()) : nullptr;
 	const bool bVendor = Cast<UFarmWeaponShopTarget>(Target) != nullptr;
-	if (!WeaponShop || (!Tower && !bVendor) || !GetPawn() || !Interaction->CanInteract(*GetPawn(), *Target))
+	if (!WeaponShop || (!Tower && !bVendor) || !CanUseFarmMenu(*Target))
 	{
 		return;
 	}

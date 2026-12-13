@@ -323,9 +323,57 @@ TSharedRef<SWidget> UFarmHarvestHUD::RebuildWidget()
 		+ SOverlay::Slot()[Content];
 }
 
+int32 UFarmHarvestHUD::PaintTowerStars(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer) const
+{
+	const UWorld* World = GetWorld();
+	const auto* Registry = World ? World->GetSubsystem<UFarmMonsterRegistry>() : nullptr;
+	if (!Registry || TowerStars.IsEmpty())
+	{
+		return Layer;
+	}
+
+	const FVector2D View = Geometry.GetLocalSize();
+	for (const auto& WeakTower : Registry->GetTowers())
+	{
+		const AFarmTurret* Tower = WeakTower.Get();
+		const int32 Upgrades = Tower ? Tower->GetUpgradeCount() : 0;
+		if (Upgrades == 0)
+		{
+			continue;
+		}
+
+		constexpr int32 StarsPerTier = 3;
+		const int32 Tier = (Upgrades - 1) / StarsPerTier;
+		const int32 StarCount = (Upgrades - 1) % StarsPerTier + 1;
+		if (!TowerStars.IsValidIndex(Tier))
+		{
+			continue;
+		}
+
+		FVector2D Point;
+		if (!Project(Tower->GetStarAnchor(), Point) || Point.X < 0 || Point.X > View.X || Point.Y < 0 || Point.Y > View.Y)
+		{
+			continue;
+		}
+
+		const float Age = World->GetTimeSeconds() - Tower->GetLevelChangedAt();
+		const float Pop = Age < .3f ? FMath::Sin(UE_PI * Age / .3f) : 0.f;
+		const float Size = TowerStarsWidth / StarsPerTier * (1.f + .18f * Pop);
+		FVector2f Offset = FVector2f(Point) - FVector2f(.5f * Size * StarCount, Size + 18.f + 5.f * Pop);
+		for (int32 Index = 0; Index < StarCount; ++Index)
+		{
+			const FPaintGeometry Paint = Geometry.ToPaintGeometry(FVector2f(Size), FSlateLayoutTransform(Offset));
+			FSlateDrawElement::MakeBox(Elements, Layer, Paint, &TowerStars[Tier], ESlateDrawEffect::None);
+			Offset.X += Size;
+		}
+	}
+	return Layer + 1;
+}
+
 int32 UFarmHarvestHUD::PaintGround(const FGeometry& AllottedGeometry, FSlateWindowElementList& OutDrawElements, int32 LayerId) const
 {
 	LayerId = PaintWarnings(AllottedGeometry, OutDrawElements, LayerId);
+	LayerId = PaintTowerStars(AllottedGeometry, OutDrawElements, LayerId);
 	if (const AFarmTurret* Ghost = Placement.Get(); Ghost && Ghost->HasCursor())
 	{
 		// 쿼터뷰 원근을 반영해 지면의 사거리 경계를 직접 투영한다.

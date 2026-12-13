@@ -4,6 +4,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "Gameplay/FarmTurret.h"
 #include "Interaction/FarmInteractableComponent.h"
 
 namespace
@@ -31,8 +32,32 @@ bool UFarmInteractionComponent::CanInteract(const APawn& Pawn, const UFarmIntera
 	return !GetWorld()->LineTraceTestByChannel(Origin, Goal + FVector(0, 0, 20), ECC_Visibility, Params);
 }
 
-void UFarmInteractionComponent::FindTarget(const APawn& Pawn)
+void UFarmInteractionComponent::SetTarget(UFarmInteractableComponent* Target)
 {
+	if (FocusedTarget.Get() == Target)
+	{
+		return;
+	}
+	if (auto* Previous = FocusedTarget.Get())
+	{
+		Previous->SetInteractionFocus(false);
+	}
+	FocusedTarget = Target;
+	if (Target)
+	{
+		Target->SetInteractionFocus(true);
+	}
+}
+
+void UFarmInteractionComponent::FindTarget(const APlayerController& Player, const APawn& Pawn)
+{
+	NextScanAt = GetWorld()->GetTimeSeconds() + SearchPeriod;
+	if (auto* Tower = AFarmTurret::FindUpgradeTargetAtCursor(Player))
+	{
+		SetTarget(Tower);
+		return;
+	}
+
 	TArray<FOverlapResult> Overlaps;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(FarmInteractionSearch), false, &Pawn);
 	Params.bIgnoreBlocks = false;
@@ -57,8 +82,7 @@ void UFarmInteractionComponent::FindTarget(const APawn& Pawn)
 			Distance = Candidate;
 		}
 	}
-	FocusedTarget = Best;
-	NextScanAt = GetWorld()->GetTimeSeconds() + SearchPeriod;
+	SetTarget(Best);
 }
 
 void UFarmInteractionComponent::UpdateInteraction(APlayerController& Player)
@@ -94,7 +118,7 @@ void UFarmInteractionComponent::UpdateInteraction(APlayerController& Player)
 
 	if (Now >= NextScanAt)
 	{
-		FindTarget(*Pawn);
+		FindTarget(Player, *Pawn);
 	}
 }
 
@@ -107,7 +131,7 @@ void UFarmInteractionComponent::BeginHold(APlayerController& Player)
 	}
 
 	LastPawn = Pawn;
-	FindTarget(*Pawn);
+	FindTarget(Player, *Pawn);
 	if (FocusedTarget.IsValid())
 	{
 		if (FocusedTarget->GetHoldDuration() <= 0.0f)
@@ -130,7 +154,7 @@ void UFarmInteractionComponent::CancelHold()
 void UFarmInteractionComponent::Reset()
 {
 	CancelHold();
-	FocusedTarget.Reset();
+	SetTarget(nullptr);
 	LastPawn.Reset();
 }
 
