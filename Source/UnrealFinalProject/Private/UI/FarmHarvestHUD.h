@@ -9,7 +9,6 @@ class AFarmTurret;
 class UImage;
 class UTextBlock;
 class UFarmInteractableComponent;
-class USoundBase;
 class USizeBox;
 
 UCLASS(Abstract)
@@ -107,9 +106,6 @@ private:
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<USizeBox> HoldRing;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Harvest")
-	TObjectPtr<USoundBase> CountChime;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Harvest|Hold Ring", meta = (Tooltip = "누르기 전에도 보이는 진행 링의 색"))
 	FLinearColor HoldTrackColor = FLinearColor::FromSRGBColor(FColor(171, 190, 146));

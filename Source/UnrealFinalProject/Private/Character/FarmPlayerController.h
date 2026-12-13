@@ -4,6 +4,8 @@
 #include "FarmPlayerController.generated.h"
 
 class UFarmHarvestHUD;
+class UFarmRunScreen;
+class UFarmSoundBank;
 class AFarmTurret;
 class UFarmTurretDefinition;
 class UFarmInteractionComponent;
@@ -30,6 +32,11 @@ public:
 	AFarmPlayerController();
 	bool OpenFarmMenu(UFarmInteractableComponent& Target);
 	void BuyUpgrade(EFarmUpgrade Stat);
+	void SetMenuOpen(bool bOpen);
+	void StartFarm();
+	bool IsShopping() const { return WeaponShop != nullptr; }
+	bool IsPlacing() const { return Preview != nullptr; }
+	bool IsArmed() const;
 	void CloseWeaponShop();
 	void PurchaseOrEquipWeapon(UFarmWeaponDefinition& Weapon);
 
@@ -41,6 +48,24 @@ protected:
 
 private:
 	void StartInteraction();
+	void TogglePauseMenu();
+
+	UPROPERTY(EditDefaultsOnly, Category = "Farm|HUD")
+	TSubclassOf<UFarmRunScreen> RunScreenClass;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Farm|Input")
+	TObjectPtr<UInputAction> PauseAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Farm|Audio")
+	TObjectPtr<UFarmSoundBank> Sounds;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UFarmRunScreen> RunScreen;
+
+	bool bMenuOpen = false;
+	bool bFallbackStarted = false;
+	double NextStep = 0;
+	double NextDig = 0;
 	void StopInteraction();
 	void BeginAttack();
 	void EndAttack();

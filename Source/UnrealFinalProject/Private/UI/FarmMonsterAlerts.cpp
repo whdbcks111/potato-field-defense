@@ -56,9 +56,10 @@ int32 UFarmHarvestHUD::PaintMonsterAlerts(const FGeometry& Geometry, FSlateWindo
 		const double Ratio = FMath::Max(FMath::Abs(Direction.X) / Limit.X, FMath::Abs(Direction.Y) / Limit.Y);
 		FVector2D Position = Half + Direction / Ratio;
 		const double Radius = AlertSize * .34;
-		if (Position.X < 180.0 + Radius && Position.Y < 84.0 + Radius)
+		// 상단의 감자 수, 웨이브 시계와 밭 상태 아래에 경고를 배치한다.
+		if (Position.Y < 96.0 + Radius)
 		{
-			Position.Y = FMath::Min(84.0 + Radius, Half.Y + Limit.Y);
+			Position.Y = FMath::Min(96.0 + Radius, Half.Y + Limit.Y);
 		}
 		if (bPromptVisible && FMath::Abs(Position.X - Half.X) < 125.0 + Radius && Position.Y > Size.Y - 120.0)
 		{

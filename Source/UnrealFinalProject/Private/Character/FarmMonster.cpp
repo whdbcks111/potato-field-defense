@@ -1,5 +1,6 @@
 #include "Character/FarmMonster.h"
 
+#include "Audio/FarmSoundManager.h"
 #include "Animation/AnimSequenceBase.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/WidgetComponent.h"
@@ -262,6 +263,7 @@ float AFarmMonster::TakeDamage(float DamageAmount, const FDamageEvent& DamageEve
 	}
 
 	Health -= Applied;
+	UFarmSoundManager::Cue(this, Health > 0.f ? TEXT("Hurt") : TEXT("Burst"), .35f);
 	if (HealthBar.IsValid())
 	{
 		HealthBar->ShowHealth(Health / MaxHealth);

@@ -1,5 +1,6 @@
 #include "Gameplay/PotatoHarvestComponent.h"
 
+#include "Audio/FarmSoundManager.h"
 #include "Character/FarmPlayerController.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -180,6 +181,7 @@ bool UPotatoHarvestComponent::TryHarvest(UPotatoPlantTarget& Target, APlayerCont
 
 	Target.NextGrowthRollAt = GetWorld()->GetTimeSeconds() + GetGrowthInterval();
 	RefreshGrowthTimer();
+	UFarmSoundManager::Cue(this, TEXT("Harvest"));
 	Wallet->StoreHarvest(FMath::RandRange(1, 3), Target.GetComponentLocation());
 	return true;
 }
@@ -220,6 +222,7 @@ bool UPotatoHarvestComponent::DamagePlant(UPotatoPlantTarget& Target, const FVec
 	{
 		return false;
 	}
+	UFarmSoundManager::Cue(this, TEXT("Impact"), .41f);
 	--Target.HitsUntilRuined;
 	if (CombatEffects && CombatEffects->HitFlashMaterial && GetWorld()->GetNetMode() != NM_DedicatedServer)
 	{
@@ -239,6 +242,7 @@ bool UPotatoHarvestComponent::DamagePlant(UPotatoPlantTarget& Target, const FVec
 	Plants.RemoveAtSwap(Index, EAllowShrinking::No);
 	RefreshGrowthTimer();
 	AFarmImpactBurst::Spawn(*GetWorld(), CombatEffects, EFarmImpactKind::CropBreak, Target.GetComponentLocation() + FVector(0, 0, 12));
+	UFarmSoundManager::Cue(this, TEXT("Wilt"));
 	Target.FinishDestruction(CropHealthBarClass);
 	return true;
 }

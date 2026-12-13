@@ -1,6 +1,7 @@
 #include "Character/FarmPlayerController.h"
 
 #include "Engine/World.h"
+#include "Audio/FarmSoundManager.h"
 #include "Gameplay/FarmTurret.h"
 #include "Inventory/PotatoWalletComponent.h"
 #include "Item/FarmTurretDefinition.h"
@@ -39,6 +40,7 @@ void AFarmPlayerController::FinishPlacement(bool bConfirm)
 		const int32 Price = Preview->GetOffer().PotatoPrice;
 		if (!Preview->UpdatePlacement(*this) || !PotatoWallet->TrySpend(Price))
 		{
+			UFarmSoundManager::Cue(this, TEXT("Invalid"));
 			return;
 		}
 		if (FarmHUD)
@@ -53,9 +55,11 @@ void AFarmPlayerController::FinishPlacement(bool bConfirm)
 	if (bConfirm)
 	{
 		Preview->Install();
+		UFarmSoundManager::Cue(this, TEXT("Place"));
 	}
 	else
 	{
+		UFarmSoundManager::Cue(this, TEXT("Close"));
 		Preview->Destroy();
 	}
 	Preview = nullptr;

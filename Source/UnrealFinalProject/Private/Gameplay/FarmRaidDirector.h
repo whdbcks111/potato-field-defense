@@ -15,6 +15,9 @@ class AFarmRaidDirector : public AActor
 public:
 	AFarmRaidDirector();
 
+	void StartRun();
+	int32 GetPlantCount() const;
+	bool HasStarted() const { return bStarted; }
 	float GetFenceYaw() const { return FenceYaw; }
 	FVector2D GetFenceHalfSize() const { return FenceHalfSize; }
 	bool IsBossWave() const { return !bPreparing && BossClass && WaveNumber > 0 && WaveNumber % 10 == 0; }
@@ -81,6 +84,7 @@ private:
 	double PhaseEnd = 0.0;
 	int32 WaveNumber = 0;
 	bool bPreparing = false;
+	bool bStarted = false;
 	int32 SpawnedCount = 0;
 	int32 WaveCount = 0;
 	int32 RemainingAfterTimeout = 0;

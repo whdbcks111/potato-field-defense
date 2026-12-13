@@ -23,6 +23,9 @@
 #include "Math/RotationMatrix.h"
 #include "UI/FarmHarvestHUD.h"
 #include "UI/FarmWeaponShop.h"
+#include "Audio/FarmSoundManager.h"
+#include "UI/FarmRunScreen.h"
+#include "Gameplay/FarmMonsterRegistry.h"
 
 namespace
 {
@@ -61,6 +64,7 @@ void AFarmPlayerController::BeginPlay()
 		}
 	}
 
+	GetWorld()->GetSubsystem<UFarmSoundManager>()->SetBank(Sounds);
 	if (FarmHUDClass)
 	{
 		FarmHUD = CreateWidget<UFarmHarvestHUD>(this, FarmHUDClass);
@@ -71,6 +75,68 @@ void AFarmPlayerController::BeginPlay()
 			PotatoWallet->OnPotatoesHarvested.AddUObject(this, &AFarmPlayerController::DisplayHarvest);
 		}
 	}
+	if (RunScreenClass)
+	{
+		RunScreen = CreateWidget<UFarmRunScreen>(this, RunScreenClass);
+		if (RunScreen)
+		{
+			RunScreen->AddToPlayerScreen(20);
+			SetMenuOpen(true);
+		}
+	}
+}
+
+bool AFarmPlayerController::IsArmed() const
+{
+	return WeaponInventory->GetEquippedWeapon() != nullptr;
+}
+
+void AFarmPlayerController::StartFarm()
+{
+	if (AFarmRaidDirector* Raid = GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->GetDirector())
+	{
+		Raid->StartRun();
+	}
+	SetViewTargetWithBlend(GetPawn(), .55f, VTBlend_Cubic);
+	SetMenuOpen(false);
+}
+
+void AFarmPlayerController::TogglePauseMenu()
+{
+	if (RunScreen && !WeaponShop && !bMenuOpen)
+	{
+		RunScreen->PauseRun();
+	}
+}
+
+void AFarmPlayerController::SetMenuOpen(bool bOpen)
+{
+	if (bMenuOpen == bOpen)
+	{
+		return;
+	}
+	bMenuOpen = bOpen;
+	if (FarmHUD)
+	{
+		FarmHUD->SetVisibility(bOpen ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
+	}
+	if (bOpen)
+	{
+		EndAttack();
+		StopInteraction();
+		CloseWeaponShop();
+		FinishPlacement(false);
+		SetIgnoreMoveInput(true);
+		FInputModeUIOnly Mode;
+		Mode.SetWidgetToFocus(RunScreen->TakeWidget());
+		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		SetInputMode(Mode);
+	}
+	else
+	{
+		SetIgnoreMoveInput(false);
+		RestoreInput();
+	}
 }
 
 void AFarmPlayerController::SetupInputComponent()
@@ -80,6 +146,10 @@ void AFarmPlayerController::SetupInputComponent()
 	if (!EnhancedInput)
 	{
 		return;
+	}
+	if (PauseAction)
+	{
+		EnhancedInput->BindAction(PauseAction, ETriggerEvent::Started, this, &AFarmPlayerController::TogglePauseMenu);
 	}
 	if (InteractionAction)
 	{
@@ -98,11 +168,27 @@ void AFarmPlayerController::SetupInputComponent()
 void AFarmPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
-	if (!IsLocalController())
+	if (!RunScreen && IsLocalController() && !bFallbackStarted)
+	{
+		bFallbackStarted = true;
+		StartFarm();
+	}
+	if (!IsLocalController() || bMenuOpen)
 	{
 		return;
 	}
 
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (GetPawn() && GetPawn()->GetVelocity().SizeSquared2D() > 10000 && Now >= NextStep)
+	{
+		UFarmSoundManager::Cue(this, TEXT("Step"), .14f);
+		NextStep = Now + .28;
+	}
+	if (Interaction->GetHeldTarget() && Now >= NextDig)
+	{
+		UFarmSoundManager::Cue(this, TEXT("Dig"), .3f);
+		NextDig = Now + .56;
+	}
 	if (Preview)
 	{
 		Preview->UpdatePlacement(*this);
@@ -144,6 +230,11 @@ void AFarmPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Interaction->Reset();
 	StopHarvestPresentation();
 	CloseWeaponShop();
+	if (RunScreen)
+	{
+		RunScreen->RemoveFromParent();
+		RunScreen = nullptr;
+	}
 	OnPossessedPawnChanged.RemoveDynamic(this, &AFarmPlayerController::HandlePawnChanged);
 	PotatoWallet->OnPotatoesHarvested.RemoveAll(this);
 	if (FarmHUD)
@@ -213,6 +304,7 @@ bool AFarmPlayerController::OpenFarmMenu(UFarmInteractableComponent& Shop)
 
 	EndAttack();
 	ActiveShop = &Shop;
+	UFarmSoundManager::Cue(this, TEXT("Open"));
 	Interaction->Reset();
 	StopHarvestPresentation();
 	if (FarmHUD)
@@ -246,6 +338,7 @@ void AFarmPlayerController::CloseWeaponShop()
 		return;
 	}
 
+	UFarmSoundManager::Cue(this, TEXT("Close"), .25f);
 	WeaponShop->RemoveFromParent();
 	WeaponShop = nullptr;
 	ActiveShop.Reset();
@@ -273,6 +366,7 @@ void AFarmPlayerController::BuyUpgrade(EFarmUpgrade Stat)
 	const int32 Before = PotatoWallet->GetPotatoCount();
 	if (Tower->Upgrade(Stat, *PotatoWallet))
 	{
+		UFarmSoundManager::Cue(this, TEXT("Upgrade"));
 		const int32 Remaining = PotatoWallet->GetPotatoCount();
 		if (FarmHUD)
 		{
@@ -303,6 +397,7 @@ void AFarmPlayerController::PurchaseOrEquipWeapon(UFarmWeaponDefinition& Weapon)
 	}
 
 	const int32 Remaining = PotatoWallet->GetPotatoCount();
+	UFarmSoundManager::Cue(this, Remaining < BeforePurchase ? TEXT("Buy") : TEXT("Click"));
 	if (FarmHUD && BeforePurchase > Remaining)
 	{
 		FarmHUD->ShowPotatoSpend(BeforePurchase - Remaining, Remaining);

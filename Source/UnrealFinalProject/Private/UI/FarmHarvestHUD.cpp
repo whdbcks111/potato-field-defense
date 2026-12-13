@@ -12,7 +12,7 @@
 #include "Item/FarmTurretDefinition.h"
 #include "Kismet/GameplayStatics.h"
 #include "Rendering/DrawElements.h"
-#include "Sound/SoundBase.h"
+#include "Audio/FarmSoundManager.h"
 
 namespace
 {
@@ -155,10 +155,7 @@ void UFarmHarvestHUD::FinishFlight(const FPotatoFlight& Flight)
 	}
 	UpdateCounter(FMath::Min(ReceivedTotal, VisibleCount + 1));
 	PulseTime = CountPulseDuration;
-	if (CountChime)
-	{
-		UGameplayStatics::PlaySound2D(this, CountChime, .30f, 1.0f + Flight.Order * .105f);
-	}
+	UFarmSoundManager::Cue(this, TEXT("Coin"), .26f, 1.0f + Flight.Order * .105f);
 }
 
 void UFarmHarvestHUD::AnimateFlight(FPotatoFlight& Flight, UImage& Icon, float Age, const FVector2D& Destination)

@@ -1,0 +1,67 @@
+<!doctype html><html lang="ko"><meta charset="utf-8">
+<title>감자밭을 지켜라 · 메뉴와 첫날 안내</title>
+<style>body{background:#adc880;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:18px;padding:36px}a{display:none}canvas{display:block}</style>
+<body><script>
+function sprite(name,w,h,scale,container,draw){
+ const c=document.createElement('canvas'),x=c.getContext('2d')
+ c.width=w*scale;c.height=h*scale;c.style.width=w+'px';c.style.height=h+'px'
+ x.scale(scale,scale);x.lineJoin=x.lineCap='round'
+ const shape=(p,color,border='#583b21',width=4)=>{
+   if(typeof p==='string')p=new Path2D(p)
+   x.fillStyle=color;x.fill(p)
+   if(border){x.strokeStyle=border;x.lineWidth=width;x.stroke(p)}
+ }
+ const oval=(cx,cy,rx,ry,...rest)=>{const p=new Path2D;p.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);shape(p,...rest)}
+ draw(x,shape,oval)
+ container.append(c)
+ const a=document.createElement('a')
+ a.id=name;a.download=name+'.png';a.href=c.toDataURL();a.textContent=name
+ document.body.append(a)
+}
+
+const card=(name,top,base,rim,edge,h=116,w=508)=>{
+ sprite('T_'+name,w,h,2,document.body,(c,p,o)=>{
+  const pill=(x,y,a,b,r,fill,outline=null,t=3)=>{let v=new Path2D();v.roundRect(x,y,a,b,r);p(v,fill,outline,t)}
+  const g=c.createLinearGradient(0,3,0,h-8);g.addColorStop(0,top);g.addColorStop(1,base)
+  pill(5,12,w-10,h-13,h/2,'#44351548')
+  pill(3,4,w-6,h-12,h/2,edge,'#59401f',5)
+  pill(4,3,w-8,h-18,h/2,g,rim,6)
+  pill(10,10,w-20,h-32,h/2,'#ffffff00','#ffffff68',3)
+  o(40,18,8,4,'#ffffff99',null)
+ })
+}
+card('Honey','#fff58a','#ffbc36','#fff5c7','#c37320')
+card('Cream','#fffdea','#ffeab1','#fffcdf','#c28e40')
+card('Mint','#edf7ac','#b0d968','#fff8da','#779639')
+sprite('T_Paper',360,280,3,document.body,(c,p,o)=>{
+ function box(x,y,w,h,r,f,s=null,t=3){let a=new Path2D;a.roundRect(x,y,w,h,r);p(a,f,s,t)}
+ box(3,9,354,270,40,'#46371953')
+ box(4,6,352,268,39,'#d39b53','#765333',5)
+ box(5,4,350,260,39,'#fff4ce','#fffbde',6)
+ box(13,12,334,244,32,'#fff7d9','#f2da92',3)
+})
+sprite('T_Shade',384,36,2,document.body,(c)=>{
+ let g=c.createLinearGradient(0,0,384,0);g.addColorStop(0,'#263618a1');g.addColorStop(.38,'#31451148');g.addColorStop(.65,'#32411100')
+ c.fillStyle=g;c.fillRect(0,0,384,36)
+})
+sprite('T_Volley',90,84,3,document.body,(c,p,o)=>{
+ c.translate(45,42);c.rotate(.68)
+ p('M-6 8L-4 46H4L6 8Z','#c28a48')
+ o(0,-6,20,33,'#ffbc26')
+ for(let x=-10;x<=10;x+=10)for(let y=-25;y<=7;y+=11)o(x,y,4,5,'#fff278','#e69918',1.5)
+ p('M0 26Q-23 24 -26 -7Q-4 2 0 17Q9 0 26 -8Q24 22 0 26Z','#92ce42')
+})
+sprite('T_Storm',94,90,3,document.body,(c,p,o)=>{
+ p('M19 58H75L68 82Q50 89 26 82Z','#ce783f')
+ o(47,49,30,21,'#ba83ed')
+ p('M47 2L26 31L43 32L37 53L67 21L51 21L61 2Z','#ffdd45')
+ o(30,49,2,4,'#452834',null);o(63,49,2,4,'#452834',null)
+ p('M14 65Q47 71 80 65V74Q48 81 14 74Z','#7cddee')
+})
+sprite('T_Keys',246,112,3,document.body,(c,p)=>{
+ for(let [x,y] of [[94,0],[36,54],[94,54],[152,54]]){
+   const a=new Path2D;a.roundRect(x+3,y+3,50,49,13);p(a,'#f2bd69','#5e4928',4)
+   const b=new Path2D;b.roundRect(x+4,y+2,48,42,12);p(b,'#fff7d4','#776232',2.3)
+ }
+})
+</script></body></html>

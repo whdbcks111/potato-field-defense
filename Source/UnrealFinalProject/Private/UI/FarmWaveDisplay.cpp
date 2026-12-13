@@ -3,6 +3,7 @@
 #include "Components/CanvasPanel.h"
 #include "Components/TextBlock.h"
 #include "Engine/World.h"
+#include "Audio/FarmSoundManager.h"
 #include "Gameplay/FarmMonsterRegistry.h"
 
 #define LOCTEXT_NAMESPACE "FarmWaveDisplay"
@@ -15,7 +16,7 @@ void UFarmHarvestHUD::UpdateWaveDisplay()
 	}
 	const UWorld* World = GetWorld();
 	const AFarmRaidDirector* Raid = World->GetSubsystem<UFarmMonsterRegistry>()->GetDirector();
-	if (!Raid)
+	if (!Raid || !Raid->HasStarted())
 	{
 		WaveClock->SetVisibility(ESlateVisibility::Collapsed);
 		WaveBanner->SetVisibility(ESlateVisibility::Collapsed);
@@ -40,6 +41,10 @@ void UFarmHarvestHUD::UpdateWaveDisplay()
 	const int32 Remaining = Raid->GetRemainingAfterTimeout();
 	if (DisplayedSeconds != Seconds || DisplayedRemaining != Remaining)
 	{
+		if (Seconds > 0 && Seconds <= 3 && Seconds != DisplayedSeconds)
+		{
+			UFarmSoundManager::Cue(this, TEXT("Tick"), .25f);
+		}
 		DisplayedSeconds = Seconds;
 		DisplayedRemaining = Remaining;
 		PhaseTime->SetText(Remaining > 0

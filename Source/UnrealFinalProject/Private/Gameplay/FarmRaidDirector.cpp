@@ -1,5 +1,6 @@
 #include "Gameplay/FarmRaidDirector.h"
 
+#include "Audio/FarmSoundManager.h"
 #include "Character/FarmMonster.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
@@ -36,6 +37,27 @@ void AFarmRaidDirector::BeginPlay()
 	if (HasAuthority() && !MonsterSequence.IsEmpty() && ZombieCount > 0 && !SpawnLocations.IsEmpty() && !Plots.IsEmpty())
 	{
 		GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->RegisterDirector(*this);
+	}
+}
+
+int32 AFarmRaidDirector::GetPlantCount() const
+{
+	int32 Total = 0;
+	for (const auto& Plot : Plots)
+	{
+		if (Plot.IsValid())
+		{
+			Total += Plot->GetPlantCount();
+		}
+	}
+	return Total;
+}
+
+void AFarmRaidDirector::StartRun()
+{
+	if (!bStarted && HasAuthority())
+	{
+		bStarted = true;
 		BeginPreparation();
 	}
 }
@@ -49,6 +71,8 @@ void AFarmRaidDirector::BeginPreparation()
 		return;
 	}
 	bPreparing = true;
+	GetWorld()->GetSubsystem<UFarmSoundManager>()->Music(TEXT("Orchard"));
+	UFarmSoundManager::Cue(this, WaveNumber ? TEXT("Ready") : TEXT("Start"));
 	PhaseStart = GetWorld()->GetTimeSeconds();
 	PhaseEnd = PhaseStart + Duration;
 	GetWorldTimerManager().SetTimer(PhaseTimer, this, &AFarmRaidDirector::BeginWave, Duration);
@@ -58,6 +82,8 @@ void AFarmRaidDirector::BeginWave()
 {
 	bPreparing = false;
 	++WaveNumber;
+	GetWorld()->GetSubsystem<UFarmSoundManager>()->Music(IsBossWave() ? TEXT("Royal") : TEXT("Dash"));
+	UFarmSoundManager::Cue(this, IsBossWave() ? TEXT("Boss") : TEXT("Wave"));
 	SpawnedCount = 0;
 	PhaseStart = GetWorld()->GetTimeSeconds();
 	PhaseEnd = PhaseStart + WaveDuration;
@@ -100,6 +126,7 @@ void AFarmRaidDirector::SpawnMonster()
 	if (AFarmMonster* Monster = GetWorld()->SpawnActor<AFarmMonster>(Type, Position, FRotator::ZeroRotator, Spawn))
 	{
 		WaveMonsters.Add(Monster);
+		UFarmSoundManager::Cue(this, TEXT("Growl"), .28f, Index < 0 ? .65f : 1.f);
 		Monster->StartRaid(Plots, 1.0f + HealthGrowth * (WaveNumber - 1),
 			1.0f + FMath::Min(.35f, .012f * (WaveNumber - 1)));
 	}

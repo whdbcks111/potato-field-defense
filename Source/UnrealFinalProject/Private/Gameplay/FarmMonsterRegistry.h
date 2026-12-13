@@ -20,7 +20,7 @@ public:
 			RaidDirector.Reset();
 		}
 	}
-	const AFarmRaidDirector* GetDirector() const { return RaidDirector.Get(); }
+	AFarmRaidDirector* GetDirector() const { return RaidDirector.Get(); }
 	void Register(AFarmMonster& Monster) { Monsters.AddUnique(&Monster); }
 	void Unregister(AFarmMonster& Monster) { Monsters.RemoveSwap(&Monster); }
 	const TArray<TWeakObjectPtr<AFarmMonster>>& GetMonsters() const { return Monsters; }

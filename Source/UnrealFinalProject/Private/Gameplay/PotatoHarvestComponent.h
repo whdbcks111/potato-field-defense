@@ -22,6 +22,7 @@ class UPotatoHarvestComponent : public UActorComponent
 	GENERATED_BODY()
 
 public:
+	int32 GetPlantCount() const { return Plants.Num(); }
 	bool TryHarvest(UPotatoPlantTarget& Target, APlayerController& Player);
 	UPotatoPlantTarget* FindClosestPlant(const FVector& Position) const;
 	void ShowPlantHealth(UPotatoPlantTarget& Target) const;
