@@ -9,7 +9,7 @@ UE 5.8로 만든 농장 디펜스 게임입니다. [UnrealFinalProject.uproject]
 - [감자밭을 지켜라 기획 초안](docs/potato-field-defense.md)
 - [감자밭 플레이 공간과 캐릭터](docs/farm-play-space.md)
 - [30웨이브와 일반 몬스터 10종, 보스 4종](docs/farm-defense.md)
-- [포탑 12종과 농사 지원 범위, 배치·강화](docs/farm-turrets.md)
+- [포탑 12종과 농사 지원 범위, 배치와 강화, 울타리 보강](docs/farm-turrets.md)
 - [감자 무기 12종과 부착 API](docs/farm-equipment.md)
 - [제작 재료와 보상 20종](docs/farm-rewards.md)
 - [실제 플레이 검증과 밸런스 결과](docs/farm-testing.md)
