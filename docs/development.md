@@ -17,6 +17,24 @@ Codex는 [프로젝트의 MCP 설정](../.codex/config.toml)에서 `unreal` 서�
 - Windows에서 MSVC가 한글 경로를 잘못 해석해 PCH 생성 중 C1083이 발생하면 영문 경로의 임시 빌드 폴더를 사용할 수 있습니다. 같은 버전의 `UnrealFinalProject.uproject`를 복사하고 `Source`, `Config`, `Plugins`, `Binaries`만 원본에 디렉터리 정션으로 연결합니다. `Intermediate`는 별도로 생성해 이전 경로가 캐시에 남지 않게 합니다. 임시 폴더에서 에디터 타깃을 빌드하고 원본 프로젝트로 플레이를 확인합니다.
 - `AllToolsets`가 사용하는 Game Features의 `GameFeatureData` 검색 규칙은 [DefaultGame.ini](../Config/DefaultGame.ini)에 있습니다. 에디터 도구를 활성화한 상태로 시작 로그에서 Asset Manager 등록 오류가 없는지 확인합니다.
 
+## Windows 실행본
+
+배포용 ZIP은 폴더 전체를 압축 해제한 뒤 `PotatoFieldDefense/UnrealFinalProject.exe`로 실행한다. 실행 파일 옆에 `Engine`, `UnrealFinalProject`, `NOTICES.txt`를 함께 둔다. Windows x64용 Visual C++ 재배포 패키지는 `Engine/Extras/Redist/en-us/vc_redist.x64.exe`에 들어 있다. 로컬 실행본과 ZIP은 Git에서 제외한 `Builds`에 둔다.
+
+UE 5.8.4에서 다시 패키징하려면 영문 경로에 프로젝트 파일과 `Config`, `Content`, `Source`, `Plugins`를 준비한다. PowerShell에서 프로젝트 루트를 현재 폴더로 두고 실행한다. 기존 에디터 빌드를 재사용할 때는 같은 소스와 엔진으로 빌드한 `Binaries/Win64`가 필요하다.
+
+```powershell
+$engine = 'C:\Program Files\Epic Games\UE_5.8\Engine'
+$project = (Resolve-Path 'UnrealFinalProject.uproject').Path
+$archive = Join-Path $PWD 'Builds/ShippingArchive'
+& "$engine/Build/BatchFiles/Build.bat" UnrealFinalProjectEditor Win64 Development "-Project=$project" -WaitMutex
+if ($LASTEXITCODE -ne 0) { throw '에디터 빌드 실패' }
+& "$engine/Build/BatchFiles/RunUAT.bat" BuildCookRun "-project=$project" -nop4 -utf8output -unattended -nocompileeditor -platform=Win64 -clientconfig=Shipping -build -cook -map=/Game/Maps/L_Farm -i18npreset=EFIGSCJK -CookCultures=ko+en -stage -pak -iostore -compressed -prereqs -archive "-archivedirectory=$archive" -nodebuginfo
+if ($LASTEXITCODE -ne 0) { throw 'Windows 패키징 실패' }
+```
+
+2026년 12월 13일에 `e5aa837` 버전을 Win64 Shipping으로 패키징했다. 프로젝트 입력 파일 738개의 해시가 원본과 일치했다. 쿠킹은 오류 0건, 호스트 이름 조회 경고 1건으로 끝났고 AutomationTool 종료 코드는 0이었다. 이 PC에서 실행본의 한글 타이틀과 **게임 시작** 후 농부, 준비 타이머, 48포기 표시, 이동 안내를 확인했다. ZIP에 담긴 파일 26개의 CRC 검사도 통과했다.
+
 ## 변경에 맞는 검증
 
 | 변경 | 확인 |
