@@ -54,6 +54,12 @@ blender --background --factory-startup --python Tools/Art/render_equipment.py --
 
 [소리 제작과 원본 출처](farm-audio.md)에 녹음별 저작자, 라이선스, 편집 및 검증 절차를 모았다. `DA_FarmSounds`에는 배경음 5곡, 단계와 결과 알림 7개, 동작 효과음 60개, 교대로 재생할 소리 13개가 있다.
 
+## 장판과 발사체
+
+[음식 표면과 단면 생성기](../Tools/Art/farm_food.py)는 꿀, 수프, 으깬 감자의 불규칙한 가장자리와 높낮이, 표면 무늬를 OBJ와 PNG로 만든다. 꿀방울, 얼음 꽃봉오리, 고추, 선인장 가시, 해바라기씨, 번개 뿌리의 비행 방향은 로컬 +X다. 원본은 이 프로젝트에서 제작했으며 결과는 /Game/Effects/Flavour에 있다.
+
+[상태 효과와 착탄 시트](../Tools/Art/farm-status.mjs)는 아래 PixelFX 리비전의 불꽃과 눈 결정 함수, 프레임 내보내기 도구를 사용한다. 인자는 PixelFX 루트와 작업용 출력 폴더다. 화염과 눈 결정, 꿀방울, 약화의 꽃은 캐릭터 없이 초당 30프레임으로 1.2초씩 순환한다. 지면 김, 북탑의 연사 지원 화살표, 음파, 튀는 음식, 바람과 방전은 한 번씩 재생한다. PNG와 JSON을 짝지어 시트의 프레임 크기와 개수를 확인한다. 추가로 lightning/ball-lightning, pickups/collect-burst, impacts/crit-hit을 각각 비행 중 번개, 풍차 보상, 강한 타격에 사용한다. 아래 기존 시트 목록은 제작 이력이며 현재 연결은 각 장비의 ImpactSheet, Flight와 DA_FarmCombatEffects를 기준으로 한다.
+
 ## PixelFX
 
 [PixelFX](https://pixelfx.io/effects/)의 리비전 `5294518ce7c72e48b6100a744596e0acf57f2826`에서 시트를 생성했다. [Patch와 Hugo Duprez의 MIT 고지](../.agents/skills/pixelfx/LICENSE)를 보존한다. [제작 절차](../.agents/skills/pixelfx/SKILL.md)에 따라 단발 효과를 투명 PNG로 출력하고 프레임 정보를 데이터에 옮겼다. 게임에서는 초당 30프레임으로 재생한다. 파편과 함께 쓰는 다섯 장은 짧은 타격 시간에 맞춰 샘플 수를 조절했다. Peel과 Spud는 금빛, Yam은 보랏빛과 살구색을 사용하고 섬광의 방향과 난수 시드를 조절했다.

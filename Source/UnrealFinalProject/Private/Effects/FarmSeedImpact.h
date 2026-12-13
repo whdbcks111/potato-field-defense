@@ -15,7 +15,8 @@ class AFarmSeedImpact : public AActor
 
 public:
 	AFarmSeedImpact();
-	static void Play(UWorld& World, const UFarmWeaponDefinition& Offer, const FVector& Location);
+	static void Play(UWorld& World, const UFarmWeaponDefinition& Offer, const FVector& Location, float Width = 140.f);
+	static void Follow(TWeakObjectPtr<AFarmSeedImpact>& Slot, AActor& Parent, const FFarmBurstSprite& Burst, bool bActive, float Scale = 1.f);
 	static void Play(UWorld& World, const FFarmBurstSprite& Burst, const FVector& Location, const FVector& Travel = FVector::ZeroVector);
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -30,5 +31,6 @@ private:
 	FIntPoint Size;
 	int32 Columns = 1;
 	int32 Frame = 0;
+	bool bLoop = false;
 	int32 FrameCount = 0;
 };

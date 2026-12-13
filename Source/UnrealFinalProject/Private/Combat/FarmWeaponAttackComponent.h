@@ -16,5 +16,6 @@ public:
 
 private:
 	int32 AttackNumber = 0;
+	int32 ChipCount = 0;
 	double NextAllowedAttack = 0.0;
 };

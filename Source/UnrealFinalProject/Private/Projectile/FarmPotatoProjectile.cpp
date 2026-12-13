@@ -61,14 +61,34 @@ void AFarmPotatoProjectile::Launch(const UFarmWeaponDefinition& Weapon, FVector 
 	if (Weapon.Technique == EFarmTechnique::Pulse)
 	{
 		SplashRadius = Weapon.ProjectileRange;
+		if (CombatEffects)
+		{
+			FFarmBurstSprite Wave = CombatEffects->Shock;
+			Wave.Width = 2.36f * SplashRadius;
+			AFarmSeedImpact::Play(*GetWorld(), Wave, Start - FVector(0, 0, 82));
+		}
 		Impact(FHitResult());
 		return;
 	}
 	Collision->IgnoreActorWhenMoving(GetOwner(), true);
+	if (Target && (Weapon.Technique == EFarmTechnique::Fan || Weapon.Technique == EFarmTechnique::Hunter))
+	{
+		// 앞줄이 뒤쪽 지정 대상의 탄환까지 가로채지 않도록 한다.
+		for (const auto& Entry : GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->GetMonsters())
+		{
+			if (auto* Other = Entry.Get(); Other && Other != Target)
+			{
+				Collision->IgnoreActorWhenMoving(Other, true);
+			}
+		}
+	}
+	bPoweredChip = Weapon.Technique == EFarmTechnique::Combo && Power >= 3.f;
 	const float Scale = Weapon.ProjectileScale * (Power > 1.f ? 1.42f : 1.f);
+	AFarmSeedImpact::Follow(FlightEffect, *this, Weapon.Flight, Weapon.Flight.Sheet && (Weapon.Technique != EFarmTechnique::Combo || bPoweredChip));
 	Collision->SetSphereRadius(6.0f * Scale);
 	Visual->SetStaticMesh(Weapon.ProjectileMesh);
-	Visual->SetRelativeScale3D(FVector(Scale));
+	Visual->SetRelativeScale3D(FVector(Scale * 1.32f));
+	Visual->SetCastShadow(false);
 	float Duration = Weapon.ProjectileRange / FMath::Max(1.0f, Weapon.ProjectileSpeed);
 	Movement->Velocity = Direction * Weapon.ProjectileSpeed;
 	if (Weapon.Technique == EFarmTechnique::Lob && Target)
@@ -104,7 +124,7 @@ void AFarmPotatoProjectile::Launch(const UFarmWeaponDefinition& Weapon, FVector 
 
 void AFarmPotatoProjectile::LifeSpanExpired()
 {
-	if (!bLanded && Recipe && (Recipe->Technique == EFarmTechnique::Lob || Recipe->Technique == EFarmTechnique::Gratin))
+	if (!bLanded && Recipe && (Recipe->Technique == EFarmTechnique::Lob || Recipe->GroundEffect))
 	{
 		Impact(FHitResult());
 		return;
@@ -116,7 +136,7 @@ void AFarmPotatoProjectile::AddLinks(AFarmMonster& First, TSet<AFarmMonster*>& T
 {
 	AFarmMonster* From = &First;
 	const auto& Monsters = GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->GetMonsters();
-	while (Targets.Num() < (Recipe->Technique == EFarmTechnique::Bounce ? 2 : 3))
+	while (Targets.Num() < 3)
 	{
 		AFarmMonster* Next = nullptr;
 		double Best = FMath::Square(Recipe->ArcRange);
@@ -157,15 +177,13 @@ void AFarmPotatoProjectile::Impact(const FHitResult& Hit)
 	if (First)
 	{
 		Targets.Add(First);
-		if (Recipe->ArcRange > 0.f)
+		if (Recipe->ArcRange > 0.f && Recipe->Technique != EFarmTechnique::Bounce)
 		{
 			AddLinks(*First, Targets);
 		}
 	}
-	const bool bPierce = First && Recipe->Technique == EFarmTechnique::Pierce;
-	if (SplashRadius > 0.f || bPierce)
+	if (SplashRadius > 0.f)
 	{
-		const FVector End = Start + TravelDirection * Recipe->ProjectileRange;
 		for (const auto& Entry : GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->GetMonsters())
 		{
 			AFarmMonster* Enemy = Entry.Get();
@@ -174,13 +192,7 @@ void AFarmPotatoProjectile::Impact(const FHitResult& Hit)
 				continue;
 			}
 			const FVector Location = Enemy->GetActorLocation();
-			if (bPierce && FMath::PointDistToSegmentSquared(Location, GetActorLocation(), End) < FMath::Square(78.f))
-			{
-				AFarmImpactBurst::Arc(*GetWorld(), CombatEffects, GetActorLocation(), Location);
-				AFarmSeedImpact::Play(*GetWorld(), *Recipe, Location);
-				Targets.Add(Enemy);
-			}
-			else if (FVector::DistSquared2D(Location, GetActorLocation()) <= FMath::Square(SplashRadius))
+			if (FVector::DistSquared2D(Location, GetActorLocation()) <= FMath::Square(SplashRadius))
 			{
 				Targets.Add(Enemy);
 			}
@@ -196,17 +208,31 @@ void AFarmPotatoProjectile::Impact(const FHitResult& Hit)
 		}
 	}
 	const FVector Center = Hit.bBlockingHit ? FVector(Hit.ImpactPoint) : GetActorLocation();
+	if (Recipe->Technique == EFarmTechnique::Pulse)
+	{
+		Destroy();
+		return;
+	}
 	if (Recipe->ImpactSheet)
 	{
-		AFarmSeedImpact::Play(*GetWorld(), *Recipe, Center);
+		// 장판 자체가 범위를 나타내므로 튀는 음식은 적의 얼굴보다 낮고 작게 유지한다.
+		const float Span = Recipe->GroundEffect ? 1.04f : 1.58f;
+		const float Width = SplashRadius > 0.f ? FMath::Clamp(SplashRadius * Span, 165.f, 355.f) : 155.f;
+		AFarmSeedImpact::Play(*GetWorld(), *Recipe, Center - FVector(0, 0, Recipe->GroundEffect ? 48 : 0), Width);
 	}
 	else
 	{
 		AFarmImpactBurst::Spawn(*GetWorld(), CombatEffects, ImpactKind, Center);
 	}
-	if (Recipe->Technique == EFarmTechnique::Gratin && Recipe->GroundEffect)
+	if (First && (Recipe->Technique == EFarmTechnique::Bounce || Recipe->Technique == EFarmTechnique::Pierce))
 	{
-		SpreadGratin();
+		ContinueShot(*First);
+		return;
+	}
+	if (Recipe->GroundEffect && SplashRadius > 0.f && Recipe->GroundSeconds > 0.f)
+	{
+		AFarmSeedImpact::Follow(FlightEffect, *this, Recipe->Flight, false);
+		SpreadFood();
 		return;
 	}
 	Destroy();
@@ -226,16 +252,27 @@ void AFarmPotatoProjectile::ApplyHit(AFarmMonster& Enemy, FVector Direction, con
 	{
 		Power *= bTower ? 1.4f : 1.65f;
 	}
-	if (Recipe->Technique == EFarmTechnique::Execute && Enemy.GetHealth() <= .5f * Enemy.GetMaxHealth())
+	const bool bFinish = Recipe->Technique == EFarmTechnique::Execute && Enemy.GetHealth() <= .5f * Enemy.GetMaxHealth();
+	if (bFinish)
 	{
 		Power *= 2.6f;
+	}
+	if ((bFinish || bPoweredChip) && CombatEffects)
+	{
+		AFarmSeedImpact::Play(*GetWorld(), CombatEffects->Critical, Enemy.GetActorLocation());
 	}
 	UGameplayStatics::ApplyPointDamage(&Enemy, Power, Direction, Hit, GetInstigatorController(), this, UDamageType::StaticClass());
 	if (Enemy.GetHealth() <= 0.f)
 	{
 		return;
 	}
-	Enemy.ApplyFrost(FMath::Max(Recipe->SlowDuration, Perks->Has(EFarmPerk::Cold) ? .68f : 0.f));
+	const EFarmSlow Slow = Recipe->Technique == EFarmTechnique::Honey ? EFarmSlow::Honey :
+		Recipe->Technique == EFarmTechnique::Plain ? EFarmSlow::Frost : EFarmSlow::Food;
+	Enemy.ApplySlow(Recipe->SlowDuration, Slow);
+	if (Perks->Has(EFarmPerk::Cold))
+	{
+		Enemy.ApplySlow(.68f, EFarmSlow::Frost);
+	}
 	if (Recipe->Technique == EFarmTechnique::Burn || Perks->Has(EFarmPerk::Ember))
 	{
 		Enemy.Ignite(Damage * (Recipe->Technique == EFarmTechnique::Burn ? .48f : .12f));
@@ -250,8 +287,103 @@ void AFarmPotatoProjectile::ApplyHit(AFarmMonster& Enemy, FVector Direction, con
 	}
 }
 
-// 그라탕은 바닥에서 퍼지고, 위에 남아 있거나 뒤늦게 들어온 적도 익힌다.
-void AFarmPotatoProjectile::SpreadGratin()
+// 첫 충돌 후 실제 감자 메시가 다음 대상까지 이동한 시점에 피해를 준다.
+void AFarmPotatoProjectile::ContinueShot(AFarmMonster& First)
+{
+	Movement->Deactivate();
+	Collision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	SegmentStart = GetActorLocation();
+	Pierced.Add(&First);
+	TravelSeconds = (Recipe->ProjectileRange - FVector::Distance(Start, SegmentStart)) / Recipe->ProjectileSpeed;
+	if (Recipe->Technique == EFarmTechnique::Bounce)
+	{
+		double Best = FMath::Square(Recipe->ArcRange);
+		for (const auto& Entry : GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->GetMonsters())
+		{
+			AFarmMonster* Other = Entry.Get();
+			if (Other && Other != &First && Other->GetHealth() > 0.f)
+			{
+				const double Dist = FVector::DistSquared2D(First.GetActorLocation(), Other->GetActorLocation());
+				if (Dist < Best)
+				{
+					Best = Dist;
+					BounceTarget = Other;
+				}
+			}
+		}
+		if (!BounceTarget.IsValid())
+		{
+			Destroy();
+			return;
+		}
+		TravelSeconds = FMath::Clamp(FMath::Sqrt(Best) / Recipe->ProjectileSpeed, .16, .32);
+	}
+	if (TravelSeconds <= 0.f)
+	{
+		Destroy();
+		return;
+	}
+	SetLifeSpan(TravelSeconds + .25f);
+	GetWorldTimerManager().SetTimer(EffectTimer, this, &AFarmPotatoProjectile::AdvanceShot, .016f, true);
+}
+
+void AFarmPotatoProjectile::AdvanceShot()
+{
+	const float T = FMath::Clamp(1.f - (GetLifeSpan() - .25f) / TravelSeconds, 0.f, 1.f);
+	if (Recipe->Technique == EFarmTechnique::Bounce)
+	{
+		auto* Target = BounceTarget.Get();
+		if (!Target || Target->GetHealth() <= 0.f)
+		{
+			Destroy();
+			return;
+		}
+		const FVector To = Target->GetActorLocation();
+		SetActorLocation(FMath::Lerp(SegmentStart, To, T) + FVector(0, 0, 440.f * T * (1.f - T)));
+		if (T >= 1.f)
+		{
+			ApplyHit(*Target, (To - SegmentStart).GetSafeNormal2D(), FHitResult());
+			AFarmSeedImpact::Play(*GetWorld(), *Recipe, To);
+		}
+	}
+	else
+	{
+		const FVector From = GetActorLocation();
+		const FVector To = SegmentStart + TravelDirection * (T * TravelSeconds * Recipe->ProjectileSpeed);
+		SetActorLocation(To);
+		TArray<AFarmMonster*, TInlineAllocator<8>> Hits;
+		for (const auto& Entry : GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->GetMonsters())
+		{
+			if (auto* Enemy = Entry.Get(); Enemy && !Pierced.Contains(Enemy) && Enemy->GetHealth() > 0.f &&
+				FMath::PointDistToSegmentSquared(Enemy->GetActorLocation(), From, To) < FMath::Square(78.f))
+			{
+				Hits.Add(Enemy);
+				Pierced.Add(Enemy);
+			}
+		}
+		for (auto* Enemy : Hits)
+		{
+			ApplyHit(*Enemy, TravelDirection, FHitResult());
+			AFarmSeedImpact::Play(*GetWorld(), *Recipe, Enemy->GetActorLocation());
+		}
+	}
+	if (T >= 1.f)
+	{
+		Destroy();
+	}
+}
+
+void AFarmPotatoProjectile::EndPlay(const EEndPlayReason::Type Reason)
+{
+	GetWorldTimerManager().ClearTimer(EffectTimer);
+	if (auto* Effect = FlightEffect.Get())
+	{
+		Effect->Destroy();
+	}
+	Super::EndPlay(Reason);
+}
+
+void AFarmPotatoProjectile::SpreadFood()
 {
 	Movement->Deactivate();
 	Collision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -277,18 +409,18 @@ void AFarmPotatoProjectile::SpreadGratin()
 	}
 	SetActorLocation(At);
 	Visual->SetStaticMesh(Recipe->GroundEffect);
-	// 같은 위치에 여러 번 떨어져도 치즈가 굳는 방향이 겹치지 않게 한다.
+	// 같은 위치에 여러 번 떨어져도 음식의 모양이 겹치지 않게 한다.
 	const float Spin = FMath::Fmod(137.508f * (GetUniqueID() % 360), 360.f);
 	Visual->SetWorldRotation(FRotator(0.f, Spin, 0.f));
 	Visual->SetCastShadow(false);
 	Visual->SetRelativeScale3D(FVector(.15f));
-	SetLifeSpan(3.1f);
-	GetWorldTimerManager().SetTimer(HeatTimer, this, &AFarmPotatoProjectile::Sizzle, .05f, true);
+	SetLifeSpan(Recipe->GroundSeconds);
+	GetWorldTimerManager().SetTimer(EffectTimer, this, &AFarmPotatoProjectile::UpdateGround, .035f, true);
 }
 
-void AFarmPotatoProjectile::Sizzle()
+void AFarmPotatoProjectile::UpdateGround()
 {
-	const float Age = 3.1f - GetLifeSpan();
+	const float Age = Recipe->GroundSeconds - GetLifeSpan();
 	const float Flow = FMath::Clamp(Age * 4.f, 0.f, 1.f);
 	const float Spread = 1.f - FMath::Square(1.f - Flow);
 	const float Cool = FMath::SmoothStep(0.f, .34f, GetLifeSpan());
@@ -300,14 +432,28 @@ void AFarmPotatoProjectile::Sizzle()
 	{
 		return;
 	}
-	NextSizzle = GetWorld()->GetTimeSeconds() + .45;
+	const bool bHoney = Recipe->Technique == EFarmTechnique::Honey;
+	const bool bCheese = Recipe->Technique == EFarmTechnique::Gratin;
+	NextSizzle = GetWorld()->GetTimeSeconds() + (bHoney ? .12 : .45);
+	if (CombatEffects && (bCheese || Recipe->Technique == EFarmTechnique::Lob))
+	{
+		const FVector Offset = FRotator(0, Age * 275.f, 0).Vector() * (.53f * Radius);
+		AFarmSeedImpact::Play(*GetWorld(), CombatEffects->Sizzle, GetActorLocation() + Offset);
+	}
+	if (!bHoney && !bCheese)
+	{
+		return;
+	}
 	for (const auto& Entry : GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->GetMonsters())
 	{
 		AFarmMonster* Enemy = Entry.Get();
-		if (Enemy && FVector::DistSquared2D(Enemy->GetActorLocation(), GetActorLocation()) <= FMath::Square(Radius))
+		if (Enemy && Enemy->GetHealth() > 0.f && FVector::DistSquared2D(Enemy->GetActorLocation(), GetActorLocation()) <= FMath::Square(Radius))
 		{
-			Enemy->Ignite(.17f * Damage);
-			Enemy->ApplyFrost(.65f);
+			if (bCheese)
+			{
+				Enemy->Ignite(.17f * Damage);
+			}
+			Enemy->ApplySlow(bHoney ? .38f : .65f, bHoney ? EFarmSlow::Honey : EFarmSlow::Food);
 		}
 	}
 }

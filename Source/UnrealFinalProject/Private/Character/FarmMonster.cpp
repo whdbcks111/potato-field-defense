@@ -114,12 +114,20 @@ void AFarmMonster::FindPlant()
 	}
 }
 
-void AFarmMonster::ApplyFrost(float Duration)
+void AFarmMonster::ApplySlow(float Duration, EFarmSlow Source)
 {
 	if (Duration > 0.0f && Health > 0.0f)
 	{
 		const double Now = GetWorld()->GetTimeSeconds();
-		FrostUntil = FMath::Max(FrostUntil, Now + Duration);
+		SlowUntil = FMath::Max(SlowUntil, Now + Duration);
+		if (Source == EFarmSlow::Frost)
+		{
+			FrostUntil = FMath::Max(FrostUntil, Now + Duration);
+		}
+		if (Source == EFarmSlow::Honey)
+		{
+			StickyUntil = FMath::Max(StickyUntil, Now + Duration);
+		}
 		UpdatePace(Now);
 	}
 }
@@ -129,8 +137,13 @@ void AFarmMonster::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (Health > 0.0f)
 	{
-		AdvanceTraits(GetWorld()->GetTimeSeconds());
-		HitFlash.Update(DeltaSeconds);
+		const double Now = GetWorld()->GetTimeSeconds();
+		AdvanceTraits(Now);
+		if (Health > 0.f)
+		{
+			HitFlash.Update(DeltaSeconds, Now < FrostUntil);
+			UpdateStatusEffects(Now);
+		}
 	}
 	if (UpdateKnockback(DeltaSeconds) || Health <= 0.0f)
 	{
@@ -340,7 +353,7 @@ float AFarmMonster::TakeDamage(float DamageAmount, const FDamageEvent& DamageEve
 	}
 	if (CombatEffects)
 	{
-		HitFlash.Start(*BodyVisual(), CombatEffects->HitFlashMaterial);
+		HitFlash.Start(*BodyVisual(), CombatEffects->HitFlashMaterial, Applied < Health);
 	}
 
 	Health -= Applied;
@@ -351,6 +364,7 @@ float AFarmMonster::TakeDamage(float DamageAmount, const FDamageEvent& DamageEve
 	}
 	if (Health <= 0.0f)
 	{
+		UpdateStatusEffects(GetWorld()->GetTimeSeconds());
 		Warnings.Reset();
 		if (UFarmMonsterRegistry* Registry = GetWorld()->GetSubsystem<UFarmMonsterRegistry>())
 		{

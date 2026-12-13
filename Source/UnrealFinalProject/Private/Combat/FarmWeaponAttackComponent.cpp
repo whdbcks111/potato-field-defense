@@ -53,7 +53,7 @@ bool UFarmWeaponAttackComponent::TryFire(APawn& Pawn, const UFarmWeaponDefinitio
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	bool bFired = false;
 	const UFarmPerks* Perks = GetWorld()->GetSubsystem<UFarmPerks>();
-	const bool bCombo = Weapon.Technique == EFarmTechnique::Combo && (AttackNumber + 1) % 5 == 0;
+	const bool bCombo = Weapon.Technique == EFarmTechnique::Combo && ChipCount == 4;
 	const bool bEcho = Perks->IsEcho(false, AttackNumber + 1);
 	const float Power = (bCombo ? 3.f : 1.f) * (bEcho ? 2.f : 1.f);
 	for (int32 Index = 0; Index < Weapon.Volley; ++Index)
@@ -68,6 +68,10 @@ bool UFarmWeaponAttackComponent::TryFire(APawn& Pawn, const UFarmWeaponDefinitio
 	if (bFired)
 	{
 		++AttackNumber;
+		if (Weapon.Technique == EFarmTechnique::Combo)
+		{
+			ChipCount = (ChipCount + 1) % 5;
+		}
 		NextAllowedAttack = Now + Weapon.AttackInterval * Perks->Delay(false);
 	}
 	return bFired;

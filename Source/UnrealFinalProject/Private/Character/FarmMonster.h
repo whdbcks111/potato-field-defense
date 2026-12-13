@@ -8,6 +8,7 @@ class AFarmRaidDirector;
 class UAnimSequenceBase;
 class UFarmCropHealthBar;
 class UFarmCombatEffects;
+class AFarmSeedImpact;
 class USkeletalMesh;
 class UPotatoHarvestComponent;
 class UPotatoPlantTarget;
@@ -17,6 +18,8 @@ enum class EFarmTrait : uint8
 {
 	Standard, Shell, Medic, Skater, Spore, Piper, Brute, Hex, Chef, Sage, King, Root
 };
+
+enum class EFarmSlow : uint8 { Food, Frost, Honey };
 
 struct FFarmWarning
 {
@@ -31,10 +34,10 @@ class AFarmMonster : public ACharacter
 
 public:
 	AFarmMonster();
-	void ApplyFrost(float Duration);
+	void ApplySlow(float Duration, EFarmSlow Source);
 	void SetRank(bool bInBoss, bool bInElite);
 	bool IsBoss() const { return bBoss; }
-	bool IsSlowed() const { return FrostUntil > 0.; }
+	bool IsSlowed() const { return SlowUntil > 0.; }
 	bool JamsTowers() const { return Trait == EFarmTrait::Hex && Health > 0.f; }
 	void Ignite(float Strength);
 	void Expose(float Duration);
@@ -153,6 +156,13 @@ private:
 	double ImpactAt = 0.0;
 	float Health = 0.0f;
 	float UnslowedSpeed = 0.0f;
-	double FrostUntil = 0.0;
+	void UpdateStatusEffects(double Now);
+	double SlowUntil = 0.;
+	double FrostUntil = 0.;
+	double StickyUntil = 0.;
+	TWeakObjectPtr<AFarmSeedImpact> FireEffect;
+	TWeakObjectPtr<AFarmSeedImpact> FrostEffect;
+	TWeakObjectPtr<AFarmSeedImpact> StickyEffect;
+	TWeakObjectPtr<AFarmSeedImpact> MarkEffect;
 	bool bPlayingWalk = false;
 };

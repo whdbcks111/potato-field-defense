@@ -63,4 +63,31 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Bursts")
 	FFarmBurstSprite Chain;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Effects")
+	FFarmBurstSprite Flames;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Effects")
+	FFarmBurstSprite IceShards;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Effects")
+	FFarmBurstSprite StickyDrops;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Effects")
+	FFarmBurstSprite Blossom;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Effects")
+	FFarmBurstSprite Sizzle;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Effects")
+	FFarmBurstSprite Critical;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Effects")
+	FFarmBurstSprite Shock;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Effects")
+	FFarmBurstSprite Rally;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Effects")
+	FFarmBurstSprite Income;
 };

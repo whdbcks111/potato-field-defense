@@ -67,9 +67,23 @@ void AFarmMonster::Expose(float Duration)
 
 void AFarmMonster::UpdatePace(double Now)
 {
-	const float Chilled = FrostUntil > Now ? 1.f - FrostPenalty : 1.f;
+	const float Chilled = SlowUntil > Now ? 1.f - FrostPenalty : 1.f;
 	const float Haste = HasteUntil > Now ? (Trait == EFarmTrait::Skater ? 2.15f : 1.3f) : 1.f;
 	GetCharacterMovement()->MaxWalkSpeed = UnslowedSpeed * Chilled * Haste;
+}
+
+void AFarmMonster::UpdateStatusEffects(double Now)
+{
+	if (!CombatEffects || GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	const bool bAlive = Health > 0.f;
+	const float Scale = FMath::Clamp(GetCapsuleComponent()->GetScaledCapsuleHalfHeight() / 75.f, .8f, 2.5f);
+	AFarmSeedImpact::Follow(FireEffect, *this, CombatEffects->Flames, bAlive && TicksLeft > 0, Scale);
+	AFarmSeedImpact::Follow(FrostEffect, *this, CombatEffects->IceShards, bAlive && Now < FrostUntil, Scale);
+	AFarmSeedImpact::Follow(StickyEffect, *this, CombatEffects->StickyDrops, bAlive && Now < StickyUntil, Scale);
+	AFarmSeedImpact::Follow(MarkEffect, *this, CombatEffects->Blossom, bAlive && Now < ExposedUntil, Scale);
 }
 
 void AFarmMonster::AdvanceTraits(double Now)
@@ -88,11 +102,11 @@ void AFarmMonster::AdvanceTraits(double Now)
 			return;
 		}
 	}
-	if ((FrostUntil > 0 && Now >= FrostUntil) || (HasteUntil > 0 && Now >= HasteUntil))
+	if ((SlowUntil > 0 && Now >= SlowUntil) || (HasteUntil > 0 && Now >= HasteUntil))
 	{
-		if (Now >= FrostUntil)
+		if (Now >= SlowUntil)
 		{
-			FrostUntil = 0.;
+			SlowUntil = 0.;
 		}
 		if (Now >= HasteUntil)
 		{

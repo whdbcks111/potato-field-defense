@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Engine/DataAsset.h"
+#include "Effects/FarmCombatEffects.h"
 #include "FarmWeaponDefinition.generated.h"
 
 class UStaticMesh;
@@ -17,7 +18,7 @@ UENUM(BlueprintType)
 enum class EFarmTechnique : uint8
 {
 	Plain, Pierce, Bounce, Mash, Gratin, Combo, Gust, Burn, Execute, Mark,
-	Fan, Pulse, Rally, Hunter, Income, Lob
+	Fan, Pulse, Rally, Hunter, Income, Lob, Honey
 };
 
 UENUM(BlueprintType)
@@ -61,6 +62,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Attack")
 	TObjectPtr<UStaticMesh> GroundEffect;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (Units = "s", ClampMin = "0", ToolTip = "착탄 후 지면에 남는 시간"))
+	float GroundSeconds = 3.1f;
+
 	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (Units = "s", ClampMin = "0"))
 	float SlowDuration = 0.0f;
 
@@ -69,6 +73,9 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Impact")
 	TObjectPtr<UTexture2D> ImpactSheet;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Impact")
+	FFarmBurstSprite Flight;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Impact")
 	FIntPoint FrameSize;

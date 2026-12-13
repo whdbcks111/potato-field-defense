@@ -4,6 +4,7 @@
 #include "Inventory/PotatoWalletComponent.h"
 #include "Character/FarmMonster.h"
 #include "Components/SphereComponent.h"
+#include "Effects/FarmSeedImpact.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
@@ -164,6 +165,10 @@ float AFarmTurret::DelayScale(const UFarmMonsterRegistry& Registry) const
 		if (Other && Other != this && Other->Definition->Technique == EFarmTechnique::Rally &&
 			Other->Definition->Covers(Other->GetActorLocation(), GetActorLocation()))
 		{
+			if (Definition->CombatEffects)
+			{
+				AFarmSeedImpact::Play(*GetWorld(), Definition->CombatEffects->Rally, GetActorLocation());
+			}
 			Scale *= .74f;
 			break;
 		}
@@ -226,6 +231,10 @@ void AFarmTurret::FindEnemy()
 			if (auto* Raid = Registry->GetDirector(); Raid && IncomeWave != Raid->GetWaveNumber())
 			{
 				IncomeWave = Raid->GetWaveNumber();
+				if (Definition->CombatEffects)
+				{
+					AFarmSeedImpact::Play(*GetWorld(), Definition->CombatEffects->Income, GetActorLocation());
+				}
 				Raid->Reward(2, GetActorLocation() + FVector(0, 0, 170));
 			}
 		}

@@ -6,6 +6,7 @@
 enum class EFarmImpactKind : uint8;
 class UFarmWeaponDefinition;
 class AFarmMonster;
+class AFarmSeedImpact;
 class UFarmCombatEffects;
 class UProjectileMovementComponent;
 class USphereComponent;
@@ -41,13 +42,22 @@ private:
 
 	virtual void LifeSpanExpired() override;
 	void ApplyHit(AFarmMonster& Enemy, FVector Direction, const FHitResult& Hit);
-	void SpreadGratin();
-	void Sizzle();
+	void SpreadFood();
+	void UpdateGround();
+	void ContinueShot(AFarmMonster& First);
+	void AdvanceShot();
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	void AddLinks(AFarmMonster& First, TSet<AFarmMonster*>& Targets) const;
 	bool bTower = false;
 	bool bLanded = false;
 	FVector Start;
-	FTimerHandle HeatTimer;
+	FTimerHandle EffectTimer;
+	TWeakObjectPtr<AFarmSeedImpact> FlightEffect;
+	TWeakObjectPtr<AFarmMonster> BounceTarget;
+	TSet<TWeakObjectPtr<AFarmMonster>> Pierced;
+	FVector SegmentStart = FVector::ZeroVector;
+	float TravelSeconds = 0.f;
+	bool bPoweredChip = false;
 	double NextSizzle = 0.;
 
 	EFarmImpactKind ImpactKind{};

@@ -4,6 +4,8 @@
 
 #include "Character/FarmMonster.h"
 #include "Engine/World.h"
+#include "Engine/Texture2D.h"
+#include "Engine/StaticMesh.h"
 #include "Gameplay/FarmPerks.h"
 #include "Gameplay/FarmRaidDirector.h"
 #include "Gameplay/FarmWaveSchedule.h"
@@ -230,6 +232,53 @@ bool FFarmCultivationTest::RunTest(const FString& Parameters)
 	Bonus.Include(Mill->Cultivation);
 	TestEqual(TEXT("판정 빈도 1.5배"), Bonus.GrowthRate, 1.5f);
 	TestEqual(TEXT("수확 시간 1.4초"), 2.f * Bonus.HarvestTimeScale, 1.4f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmEffectsTest, "Farm.Crafting.EffectAssets",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FFarmEffectsTest::RunTest(const FString& Parameters)
+{
+	const auto* FX = LoadObject<UFarmCombatEffects>(nullptr, TEXT("/Game/Rendering/Effects/DA_FarmCombatEffects.DA_FarmCombatEffects"));
+	if (!TestNotNull(TEXT("전투 효과 목록"), FX))
+	{
+		return false;
+	}
+	auto CheckSheet = [this](const FFarmBurstSprite& Sprite)
+	{
+		if (!TestNotNull(TEXT("상태 효과 시트"), Sprite.Sheet.Get()))
+		{
+			return;
+		}
+		const FIntPoint Frame = Sprite.FrameSize;
+		const FIntPoint Sheet = Sprite.Sheet->GetImportedSize();
+		TestTrue(Sprite.Sheet->GetName(), Frame.X > 0 && Frame.Y > 0 && Sprite.FrameCount > 1 &&
+			Sheet.X / Frame.X * (Sheet.Y / Frame.Y) >= Sprite.FrameCount);
+	};
+	for (const auto* Sprite : {&FX->Flames, &FX->IceShards, &FX->StickyDrops, &FX->Blossom, &FX->Rally,
+		&FX->Income, &FX->Shock, &FX->Sizzle, &FX->Critical, &FX->Chain})
+	{
+		CheckSheet(*Sprite);
+	}
+	const auto* Honey = LoadObject<UFarmTurretDefinition>(nullptr, TEXT("/Game/Item/Turrets/DA_Honey.DA_Honey"));
+	const auto* Frost = LoadObject<UFarmTurretDefinition>(nullptr, TEXT("/Game/Item/Turrets/DA_Frost.DA_Frost"));
+	const auto* Fire = LoadObject<UFarmTurretDefinition>(nullptr, TEXT("/Game/Item/Turrets/DA_Pepper.DA_Pepper"));
+	const auto* Mash = LoadObject<UFarmWeaponDefinition>(nullptr, TEXT("/Game/Item/Weapons/DA_Tea.DA_Tea"));
+	if (!Honey || !Frost || !Fire || !Mash)
+	{
+		AddError(TEXT("벌집, 서리꽃, 불고추 또는 매시드 포테이토 건 제작법 누락"));
+		return false;
+	}
+	TestTrue(TEXT("벌집탑의 꿀 장판"), Honey->Technique == EFarmTechnique::Honey && Honey->GroundSeconds == 3.f &&
+		Honey->GroundEffect && Honey->GroundEffect != Mash->GroundEffect && Honey->SplashRadius > 0.f);
+	TestTrue(TEXT("발사체 구별"), Honey->ProjectileMesh != Mash->ProjectileMesh && Frost->ProjectileMesh != Fire->ProjectileMesh);
+	TestTrue(TEXT("화상과 서리 구별"), Fire->Technique == EFarmTechnique::Burn && Frost->SlowDuration == 2.f);
+	for (const auto* Recipe : {Honey, Frost, Fire})
+	{
+		TestTrue(TEXT("상태 효과 연결"), Recipe->CombatEffects == FX);
+		CheckSheet(Recipe->Flight);
+	}
 	return true;
 }
 

@@ -11,7 +11,6 @@ namespace
 	// PixelFX에서 내보낸 시트의 프레임 간격
 	constexpr float FrameSeconds = 1.f / 30.f;
 	// 작은 화면에서도 섬광과 눈 결정이 좀비의 몸 밖까지 보이도록 한다.
-	constexpr float ImpactWidth = 76.8f;
 	constexpr float ImpactHeight = 36.0f;
 }
 
@@ -24,9 +23,9 @@ AFarmSeedImpact::AFarmSeedImpact()
 	Sprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
 
-void AFarmSeedImpact::Play(UWorld& World, const UFarmWeaponDefinition& Offer, const FVector& Location)
+void AFarmSeedImpact::Play(UWorld& World, const UFarmWeaponDefinition& Offer, const FVector& Location, float Width)
 {
-	Emit(World, Offer.ImpactSheet, Offer.FrameSize, Offer.FrameCount, ImpactWidth, Location + FVector(0, 0, ImpactHeight));
+	Emit(World, Offer.ImpactSheet, Offer.FrameSize, Offer.FrameCount, Width, Location + FVector(0, 0, ImpactHeight));
 }
 
 void AFarmSeedImpact::Play(UWorld& World, const FFarmBurstSprite& Burst, const FVector& Location, const FVector& Travel)
@@ -61,6 +60,30 @@ AFarmSeedImpact* AFarmSeedImpact::Emit(UWorld& World, UTexture2D* Sheet, FIntPoi
 	return Effect;
 }
 
+void AFarmSeedImpact::Follow(TWeakObjectPtr<AFarmSeedImpact>& Slot, AActor& Parent, const FFarmBurstSprite& Burst, bool bActive, float Scale)
+{
+	if (!bActive)
+	{
+		if (auto* Existing = Slot.Get())
+		{
+			Existing->Destroy();
+			Slot.Reset();
+		}
+		return;
+	}
+	if (!Slot.IsValid())
+	{
+		const FVector At = Parent.GetActorLocation() + FVector(0, 0, Burst.HeightOffset * Scale);
+		if (auto* Effect = Emit(*Parent.GetWorld(), Burst.Sheet, Burst.FrameSize, Burst.FrameCount, Burst.Width * Scale, At))
+		{
+			Effect->AttachToActor(&Parent, FAttachmentTransformRules::KeepWorldTransform);
+			Effect->SetLifeSpan(0.f);
+			Effect->bLoop = true;
+			Slot = Effect;
+		}
+	}
+}
+
 void AFarmSeedImpact::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -74,7 +97,13 @@ void AFarmSeedImpact::Tick(float DeltaSeconds)
 			Span = FVector::ZeroVector;
 		}
 	}
-	const int32 Next = FMath::Min(FrameCount - 1, FMath::FloorToInt(Age / FrameSeconds));
+	if (bLoop && !GetAttachParentActor())
+	{
+		Destroy();
+		return;
+	}
+	const int32 Step = FMath::FloorToInt(Age / FrameSeconds);
+	const int32 Next = bLoop ? Step % FrameCount : FMath::Min(FrameCount - 1, Step);
 	if (Next != Frame)
 	{
 		Frame = Next;
