@@ -20,6 +20,8 @@ public:
 
 	void StoreHarvest(int32 Amount, const FVector& Position);
 	bool TrySpend(int32 Amount);
+	bool CanPay(int32 Price, EFarmIngredient Kind, int32 Required) const;
+	bool TryPay(int32 Price, EFarmIngredient Kind, int32 Required);
 	bool CanCraft(const UFarmWeaponDefinition& Recipe) const;
 	bool TryCraft(const UFarmWeaponDefinition& Recipe);
 	void Collect(EFarmIngredient Kind, const FVector& Position);

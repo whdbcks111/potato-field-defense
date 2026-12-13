@@ -77,11 +77,15 @@ void AFarmRaidDirector::RollDrop(bool bBoss, bool bElite, const FVector& Positio
 		return;
 	}
 	const float Roll = Drops.FRand();
-	if (bBoss || Roll < (bElite ? .38f : .055f))
+	// 초반 제작 기회를 유지하되 후반의 대규모 무리가 재료를 과잉 공급하지 않게 한다.
+	const float T = FMath::Clamp((WaveNumber - 3) / 9.f, 0.f, 1.f);
+	const float CrystalChance = bElite ? .12f : FMath::Lerp(.055f, .012f, T);
+	const float TotalChance = bElite ? .36f : FMath::Lerp(.23f, .047f, T);
+	if (bBoss || Roll < CrystalChance)
 	{
 		Wallet->Collect(EFarmIngredient::Crystal, Position);
 	}
-	else if (bElite || Roll < .23f)
+	else if (Roll < TotalChance)
 	{
 		Wallet->Collect(EFarmIngredient::Sprout, Position);
 	}

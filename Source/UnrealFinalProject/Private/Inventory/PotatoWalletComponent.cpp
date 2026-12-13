@@ -26,23 +26,31 @@ bool UPotatoWalletComponent::TrySpend(int32 Amount)
 
 bool UPotatoWalletComponent::CanCraft(const UFarmWeaponDefinition& Recipe) const
 {
-	return Recipe.PotatoPrice > 0 && PotatoCount >= Recipe.PotatoPrice &&
-		(Recipe.Ingredient == EFarmIngredient::None ||
-		(Recipe.IngredientCount > 0 && Count(Recipe.Ingredient) >= Recipe.IngredientCount));
+	return CanPay(Recipe.PotatoPrice, Recipe.Ingredient, Recipe.IngredientCount);
 }
 
 bool UPotatoWalletComponent::TryCraft(const UFarmWeaponDefinition& Recipe)
 {
-	if (!CanCraft(Recipe))
+	return TryPay(Recipe.PotatoPrice, Recipe.Ingredient, Recipe.IngredientCount);
+}
+
+bool UPotatoWalletComponent::CanPay(int32 Price, EFarmIngredient Kind, int32 Required) const
+{
+	return Price > 0 && PotatoCount >= Price && (Kind == EFarmIngredient::None || (Required > 0 && Count(Kind) >= Required));
+}
+
+bool UPotatoWalletComponent::TryPay(int32 Price, EFarmIngredient Kind, int32 Required)
+{
+	if (!CanPay(Price, Kind, Required))
 	{
 		return false;
 	}
-	PotatoCount -= Recipe.PotatoPrice;
-	if (Recipe.Ingredient != EFarmIngredient::None)
+	PotatoCount -= Price;
+	if (Kind != EFarmIngredient::None)
 	{
-		int32& Balance = Materials.FindChecked(Recipe.Ingredient);
-		Balance -= Recipe.IngredientCount;
-		OnIngredientChanged.Broadcast(Recipe.Ingredient, Balance, nullptr);
+		int32& Balance = Materials.FindChecked(Kind);
+		Balance -= Required;
+		OnIngredientChanged.Broadcast(Kind, Balance, nullptr);
 	}
 	return true;
 }

@@ -2,11 +2,14 @@
 
 #include "Character/FarmPlayerController.h"
 #include "Components/Button.h"
+#include "Components/ScrollBox.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "InputCoreTypes.h"
 #include "Audio/FarmSoundManager.h"
 #include "Gameplay/FarmTurret.h"
+#include "Gameplay/FarmMonsterRegistry.h"
 #include "Inventory/FarmWeaponInventoryComponent.h"
 #include "Inventory/PotatoWalletComponent.h"
 #include "Item/FarmTurretDefinition.h"
@@ -19,21 +22,29 @@ void UFarmWeaponShop::NativeOnInitialized()
 	Arrive(ShopPanel, FVector2D(0, 90), 0.f, .84f);
 	Wallet = GetOwningPlayer()->FindComponentByClass<UPotatoWalletComponent>();
 	Inventory = GetOwningPlayer()->FindComponentByClass<UFarmWeaponInventoryComponent>();
-	if (UpgradeTab && PreviousPage && NextPage)
-	{
-		UpgradeTab->OnClicked.AddDynamic(this, &UFarmWeaponShop::ShowWeaponUpgrades);
-		PreviousPage->OnClicked.AddDynamic(this, &UFarmWeaponShop::Previous);
-		NextPage->OnClicked.AddDynamic(this, &UFarmWeaponShop::Next);
-	}
+	FScrollBarStyle Bar = RecipeScroll->GetWidgetBarStyle();
+	Bar.NormalThumbImage = FSlateRoundedBoxBrush(FLinearColor(.27f, .48f, .10f), 7.f);
+	Bar.HoveredThumbImage = FSlateRoundedBoxBrush(FLinearColor(.38f, .62f, .15f), 7.f);
+	Bar.DraggedThumbImage = FSlateRoundedBoxBrush(FLinearColor(.16f, .33f, .06f), 7.f);
+	Bar.VerticalBackgroundImage = FSlateRoundedBoxBrush(FLinearColor(.89f, .71f, .32f), 7.f);
+	RecipeScroll->SetWidgetBarStyle(Bar);
+	UpgradeTab->OnClicked.AddDynamic(this, &UFarmWeaponShop::ShowWeaponUpgrades);
 	GearTab->OnClicked.AddDynamic(this, &UFarmWeaponShop::ShowGear);
+	FenceTab->OnClicked.AddDynamic(this, &UFarmWeaponShop::ShowFences);
 	TowerTab->OnClicked.AddDynamic(this, &UFarmWeaponShop::ShowTowers);
 	CloseButton->OnClicked.AddDynamic(this, &UFarmWeaponShop::Close);
 }
 
-void UFarmWeaponShop::ShowOffers(const TArray<TObjectPtr<UFarmWeaponDefinition>>& Offers)
+void UFarmWeaponShop::ShowOffers(const TArray<TObjectPtr<UFarmWeaponDefinition>>& Offers, float SavedTowerOffset, bool bShowTowers)
 {
 	Recipes = Offers;
-	Select(ETab::Weapons);
+	TowerOffset = SavedTowerOffset;
+	Select(bShowTowers ? ETab::Towers : ETab::Weapons);
+}
+
+float UFarmWeaponShop::GetTowerScrollOffset() const
+{
+	return Selected == ETab::Towers ? RecipeScroll->GetScrollOffset() : TowerOffset;
 }
 
 void UFarmWeaponShop::ShowGear()
@@ -48,6 +59,12 @@ void UFarmWeaponShop::ShowTowers()
 	UFarmSoundManager::Cue(this, TEXT("Click"));
 }
 
+void UFarmWeaponShop::ShowFences()
+{
+	Select(ETab::Fences);
+	UFarmSoundManager::Cue(this, TEXT("Click"));
+}
+
 void UFarmWeaponShop::ShowWeaponUpgrades()
 {
 	Select(ETab::Upgrades);
@@ -56,10 +73,19 @@ void UFarmWeaponShop::ShowWeaponUpgrades()
 
 void UFarmWeaponShop::Select(ETab Tab)
 {
+	if (Selected == ETab::Towers)
+	{
+		TowerOffset = RecipeScroll->GetScrollOffset();
+	}
+	else if (Selected == ETab::Weapons)
+	{
+		WeaponOffset = RecipeScroll->GetScrollOffset();
+	}
+	RecipeScroll->EndInertialScrolling();
 	Selected = Tab;
-	Page = 0;
 	const FLinearColor Active(.62f, .86f, .29f, 1.f);
 	GearTab->SetBackgroundColor(Tab == ETab::Weapons ? Active : FLinearColor::White);
+	FenceTab->SetBackgroundColor(Tab == ETab::Fences ? Active : FLinearColor::White);
 	TowerTab->SetBackgroundColor(Tab == ETab::Towers ? Active : FLinearColor::White);
 	if (UpgradeTab)
 	{
@@ -71,52 +97,48 @@ void UFarmWeaponShop::Select(ETab Tab)
 	}
 	else
 	{
-		FillPage();
+		FillCatalog();
 	}
 }
 
-void UFarmWeaponShop::Previous()
+void UFarmWeaponShop::FillCatalog()
 {
-	Page = (Page + Pages - 1) % Pages;
-	UFarmSoundManager::Cue(this, TEXT("Click"));
-	FillPage();
-}
-
-void UFarmWeaponShop::Next()
-{
-	Page = (Page + 1) % Pages;
-	UFarmSoundManager::Cue(this, TEXT("Click"));
-	FillPage();
-}
-
-void UFarmWeaponShop::FillPage()
-{
-	constexpr int32 PerPage = 4;
 	ShopOffers->ClearChildren();
 	ShopTitle->SetText(NSLOCTEXT("Farm", "Kitchen", "감자 제작소"));
-	int32 Index = 0;
+	const bool bTowers = Selected == ETab::Towers;
+	RecipeScroll->SetScrollOffset(bTowers ? TowerOffset : Selected == ETab::Weapons ? WeaponOffset : 0.f);
+	auto AddRow = [this]()
+	{
+		auto* Row = CreateWidget<UFarmWeaponShopRow>(GetOwningPlayer(), OfferRowClass);
+		ShopOffers->AddChildToVerticalBox(Row);
+		const int32 Order = FMath::Min(3, ShopOffers->GetChildrenCount() - 1);
+		Arrive(Row, FVector2D(64, 0), .035f * Order, .96f, .24f);
+		return Row;
+	};
 	for (UFarmWeaponDefinition* Recipe : Recipes)
 	{
-		if (!Recipe || Recipe->IsA<UFarmTurretDefinition>() != (Selected == ETab::Towers))
+		if (Selected != ETab::Fences && Recipe && Recipe->IsA<UFarmTurretDefinition>() == bTowers)
 		{
-			continue;
-		}
-		if (Index++ / PerPage == Page && OfferRowClass)
-		{
-			auto* Row = CreateWidget<UFarmWeaponShopRow>(GetOwningPlayer(), OfferRowClass);
-			Row->SetOffer(*Recipe);
-			ShopOffers->AddChildToVerticalBox(Row);
-			Arrive(Row, FVector2D(64, 0), .035f * (ShopOffers->GetChildrenCount() - 1), .96f, .24f);
+			AddRow()->SetOffer(*Recipe);
 		}
 	}
-	Pages = FMath::Max(1, FMath::DivideAndRoundUp(Index, PerPage));
-	if (Pager && PageText && RecipeTip)
+	if (Selected == ETab::Fences)
 	{
-		Pager->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-		PageText->SetText(FText::Format(NSLOCTEXT("Farm", "Page", "{0} / {1}"), Page + 1, Pages));
-		RecipeTip->SetText(Selected == ETab::Towers ?
-			NSLOCTEXT("Farm", "Confirm", "설치할 때 재료가 들어요. 우클릭으로 취소해요.") :
-			NSLOCTEXT("Farm", "Drops", "좀비를 잡으면 새순과 결정을 얻을 수 있어요."));
+		auto* Raid = GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->GetDirector();
+		if (Raid && Raid->GetFenceIcon())
+		{
+			for (int32 Index = 0; Index < Raid->GetApproaches().Num(); ++Index)
+			{
+				AddRow()->SetFence(*Raid, Index);
+			}
+		}
+	}
+	if (RecipeTip)
+	{
+		RecipeTip->SetText(Selected == ETab::Fences ?
+			NSLOCTEXT("Farm", "FenceScroll", "보강한 문은 이번 판 내내 유지됩니다. 갈림길을 지난 적은 계속 전진합니다.") : bTowers ?
+			NSLOCTEXT("Farm", "TowerScroll", "휠로 목록 내리기    좌클릭으로 설치    우클릭으로 취소") :
+			NSLOCTEXT("Farm", "WeaponScroll", "휠로 목록 내리기    새순과 결정은 좀비를 처치하면 얻습니다"));
 	}
 	Refresh();
 }
@@ -130,10 +152,7 @@ void UFarmWeaponShop::ShowUpgrades(AFarmTurret& Tower)
 void UFarmWeaponShop::FillUpgrades(AFarmTurret* Tower)
 {
 	ShopOffers->ClearChildren();
-	if (Pager)
-	{
-		Pager->SetVisibility(ESlateVisibility::Collapsed);
-	}
+	RecipeScroll->ScrollToStart();
 	const UFarmWeaponDefinition* Item = Tower ? &Tower->GetOffer() : Inventory.IsValid() ? Inventory->GetEquippedWeapon() : nullptr;
 	ShopTitle->SetText(Tower ? NSLOCTEXT("Farm", "UpgradeTurret", "포탑 강화") :
 		NSLOCTEXT("Farm", "UpgradeWeapon", "무기 강화"));

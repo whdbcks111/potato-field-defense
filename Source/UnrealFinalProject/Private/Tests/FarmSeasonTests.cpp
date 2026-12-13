@@ -87,7 +87,10 @@ bool FFarmUpgradeTest::RunTest(const FString& Parameters)
 		auto* Items = NewObject<UPotatoWalletComponent>();
 		auto* Copy = DuplicateObject<UFarmWeaponDefinition>(Base, GetTransientPackage());
 		FFarmGearLevels Levels;
+		int32 ExpectedLevel = 0;
+		TestEqual(TEXT("설치 직후 강화 0회"), Levels.GetTotalLevel(), ExpectedLevel);
 		TestFalse(TEXT("감자 부족"), Levels.Buy(EFarmUpgrade::Power, *Base, *Copy, *Items));
+		TestEqual(TEXT("감자 부족 시 단계 유지"), Levels.GetTotalLevel(), ExpectedLevel);
 		Items->StoreHarvest(200, FVector::ZeroVector);
 		TestFalse(TEXT("원본 변경 차단"), Levels.Buy(EFarmUpgrade::Power, *Base, *Base, *Items));
 		TestFalse(TEXT("잘못된 종류 거부"), Levels.Buy(EFarmUpgrade::Count, *Base, *Copy, *Items));
@@ -97,7 +100,25 @@ bool FFarmUpgradeTest::RunTest(const FString& Parameters)
 			{
 				const auto Cost = Levels.Quote(Stat, *Base, *Copy, false);
 				const int32 Before = Items->GetPotatoCount();
+				if (Level > 0)
+				{
+					const auto Kind = Level == 1 ? EFarmIngredient::Sprout : EFarmIngredient::Crystal;
+					const int32 Required = Level == 1 ? 3 : 2;
+					TestEqual(TEXT("강화 재료 종류"), Cost.Ingredient, Kind);
+					TestEqual(TEXT("강화 재료 수"), Cost.Required, Required);
+					for (int32 Index = 0; Index < Required - 1; ++Index)
+					{
+						Items->Collect(Kind, FVector::ZeroVector);
+					}
+					TestFalse(TEXT("강화 재료 한 개 부족"), Levels.Buy(Stat, *Base, *Copy, *Items));
+					TestEqual(TEXT("강화 실패 시 잔액 유지"), Items->GetPotatoCount(), Before);
+					Items->Collect(Kind, FVector::ZeroVector);
+				}
+				TestEqual(TEXT("구매 전 단계 유지"), Levels.GetTotalLevel(), ExpectedLevel);
 				TestTrue(TEXT("단계 강화"), Levels.Buy(Stat, *Base, *Copy, *Items, true));
+				++ExpectedLevel;
+				TestEqual(TEXT("강화마다 한 단계 상승"), Levels.GetTotalLevel(), ExpectedLevel);
+				TestEqual(TEXT("재료 차감"), Items->Count(Cost.Ingredient), 0);
 				TestEqual(TEXT("알뜰살뜰 할인"), Before - Items->GetPotatoCount(), Cost.Cost - 1);
 				TestEqual(TEXT("예고한 수치 적용"), Levels.Quote(Stat, *Base, *Copy, false).Current, Cost.Next);
 			}
@@ -105,6 +126,7 @@ bool FFarmUpgradeTest::RunTest(const FString& Parameters)
 			TestFalse(TEXT("강화 상한"), Levels.Buy(Stat, *Base, *Copy, *Items));
 			TestEqual(TEXT("상한 초과 시 잔액 보존"), Items->GetPotatoCount(), Before);
 		}
+		TestEqual(TEXT("세 능력치 최대 강화 후 9회 유지"), Levels.GetTotalLevel(), 9);
 		TestTrue(TEXT("동일 종류의 다른 장비와 원본 보존"), Copy->Damage > Base->Damage &&
 			Copy->AttackInterval < Base->AttackInterval && Copy->ProjectileRange > Base->ProjectileRange);
 	}

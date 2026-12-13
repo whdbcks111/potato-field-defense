@@ -10,6 +10,7 @@ class UFarmWeaponDefinition;
 class UFarmWeaponInventoryComponent;
 class UFarmWeaponShopRow;
 class UTextBlock;
+class UScrollBox;
 class UVerticalBox;
 
 UCLASS(Abstract)
@@ -20,7 +21,8 @@ class UFarmWeaponShop : public UFarmMotionWidget
 public:
 	void Dismiss();
 	void ShowUpgrades(AFarmTurret& Tower);
-	void ShowOffers(const TArray<TObjectPtr<UFarmWeaponDefinition>>& Offers);
+	void ShowOffers(const TArray<TObjectPtr<UFarmWeaponDefinition>>& Offers, float SavedTowerOffset, bool bShowTowers);
+	float GetTowerScrollOffset() const;
 	void Refresh();
 
 protected:
@@ -44,22 +46,19 @@ private:
 	void ShowTowers();
 
 	UFUNCTION()
+	void ShowFences();
+
+	UFUNCTION()
 	void ShowWeaponUpgrades();
 
-	UFUNCTION()
-	void Previous();
-
-	UFUNCTION()
-	void Next();
-
-	enum class ETab : uint8 { Weapons, Towers, Upgrades };
+	enum class ETab : uint8 { Weapons, Towers, Fences, Upgrades };
 	void Select(ETab Tab);
-	void FillPage();
+	void FillCatalog();
 	void FillUpgrades(AFarmTurret* Tower);
 
 	ETab Selected = ETab::Weapons;
-	int32 Page = 0;
-	int32 Pages = 1;
+	float WeaponOffset = 0.f;
+	float TowerOffset = 0.f;
 	TWeakObjectPtr<UPotatoWalletComponent> Wallet;
 	TWeakObjectPtr<UFarmWeaponInventoryComponent> Inventory;
 
@@ -69,17 +68,8 @@ private:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> UpgradeTab;
 
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UButton> PreviousPage;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UButton> NextPage;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> PageText;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UWidget> Pager;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UScrollBox> RecipeScroll;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> RecipeTip;
@@ -95,6 +85,9 @@ private:
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> TowerTab;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> FenceTab;
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UWidget> Catalog;

@@ -19,6 +19,8 @@ input{accent-color:#7aad32;width:400px;margin-right:25px}
 #amounts span{display:inline-flex;align-items:center;justify-content:center;gap:13px;background:#fff3bd;padding:6px 23px 10px 13px;box-shadow:0 4px #93723e;border:3px solid #93723e;border-radius:16px;font:40px Farm}
 #amounts b{min-width:54px;text-align:center;font-weight:400}
 #amounts i{width:51px;height:51px;background:url('Art/Gifts3.png') no-repeat 0% 100%/300% 300%}
+#towerList{margin:10px auto;width:650px;max-height:292px;overflow-y:auto;scrollbar-color:#86b84c #f5df9c;overscroll-behavior:contain}
+#towerList li{display:flex;align-items:center;height:68px;border:2px solid #dbc88a;border-radius:18px;background:#fff6d7;padding:0 18px;margin:1px 6px}
 </style>
 <main><h2>감자 제작소와 보상 창의 9-slice 원본</h2><section id="frames"></section>
 <p>버튼을 둥글게 만드는 모서리와 그림자를 남기고 곧은 구간만 늘린다. 원본 한 픽셀은 Slate 한 단위에 맞춘다.</p><h2>결과 화면의 도달 웨이브</h2>
@@ -28,7 +30,12 @@ input{accent-color:#7aad32;width:400px;margin-right:25px}
   <button>다시 보기</button>
 </div>
 <h2>감자 수가 변할 때의 너비</h2>
-<section id="amounts"></section></main>
+<section id="amounts"></section><h2>무기　 포탑　 울타리　 무기 강화</h2><ol id="towerList"></ol><section>울타리 탭　 북문 보강　 서문 보강　 동문 보강</section>
+<script>
+for(const title of ['감자 속사탑','해바라기 폭죽탑','서리꽃 감속탑','번개 순무탑','선인장 산탄탑','벌집 감속탑','새벽 종탑','불고추 화염탑','풍년 북탑','등불 저격탑','네잎 풍차탑','가마솥 대포']){
+ const row=document.createElement('li');row.textContent=title;document.getElementById('towerList').append(row)
+}
+</script></main>
 <script>
 let c
 function tile(key,draw,group='frames',w=112,h=112,scale=1){

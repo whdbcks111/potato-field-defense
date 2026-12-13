@@ -325,7 +325,8 @@ bool AFarmPlayerController::OpenFarmMenu(UFarmInteractableComponent& Shop)
 	}
 	if (Vendor)
 	{
-		WeaponShop->ShowOffers(Vendor->GetOffers());
+		WeaponShop->ShowOffers(Vendor->GetOffers(), TowerScrollOffset, bReturnToTowers);
+		bReturnToTowers = false;
 	}
 	else
 	{
@@ -351,6 +352,11 @@ void AFarmPlayerController::CloseWeaponShop()
 	}
 
 	UFarmSoundManager::Cue(this, TEXT("Close"), .25f);
+	if (ActiveShop.IsValid() && ActiveShop->IsA<UFarmWeaponShopTarget>())
+	{
+		TowerScrollOffset = WeaponShop->GetTowerScrollOffset();
+		bReturnToTowers = IsPlacing();
+	}
 	WeaponShop->Dismiss();
 	WeaponShop = nullptr;
 	ActiveShop.Reset();
@@ -365,6 +371,23 @@ void AFarmPlayerController::RestoreInput()
 	InputMode.SetHideCursorDuringCapture(false);
 	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 	SetInputMode(InputMode);
+}
+
+void AFarmPlayerController::RepairFence(int32 Index)
+{
+	const auto* Vendor = Cast<UFarmWeaponShopTarget>(ActiveShop.Get());
+	auto* Raid = GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->GetDirector();
+	if (!WeaponShop || !Vendor || !GetPawn() || !Interaction->CanInteract(*GetPawn(), *Vendor)
+		|| !Raid || !Raid->RepairFence(Index))
+	{
+		return;
+	}
+	if (FarmHUD)
+	{
+		FarmHUD->ShowPotatoSpend(Raid->GetRepairPrice(), PotatoWallet->GetPotatoCount());
+	}
+	UFarmSoundManager::Cue(this, TEXT("Place"));
+	WeaponShop->Refresh();
 }
 
 void AFarmPlayerController::BuyUpgrade(EFarmUpgrade Stat)

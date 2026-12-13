@@ -8,6 +8,7 @@ class UButton;
 class UFarmWeaponDefinition;
 class UFarmWeaponInventoryComponent;
 class UImage;
+class AFarmRaidDirector;
 class AFarmTurret;
 enum class EFarmUpgrade : uint8;
 class UTextBlock;
@@ -18,6 +19,7 @@ class UFarmWeaponShopRow : public UFarmMotionWidget
 	GENERATED_BODY()
 
 public:
+	void SetFence(AFarmRaidDirector& Director, int32 Index);
 	void SetUpgrade(AFarmTurret* Tower, EFarmUpgrade Stat, UTexture2D* Icon);
 	bool IsTower() const;
 	void SetOffer(UFarmWeaponDefinition& Definition);
@@ -29,7 +31,9 @@ protected:
 private:
 	UFUNCTION()
 	void ActivateOffer();
-	void RefreshUpgrade(int32 PotatoCount, const UFarmWeaponInventoryComponent& Inventory);
+	void RefreshUpgrade(const UPotatoWalletComponent& Wallet, const UFarmWeaponInventoryComponent& Inventory);
+	TWeakObjectPtr<AFarmRaidDirector> Raid;
+	int32 FenceIndex = INDEX_NONE;
 	bool bHandUpgrade = false;
 
 	UPROPERTY(meta = (BindWidgetOptional))

@@ -35,6 +35,7 @@ public:
 	AFarmPlayerController();
 	bool OpenFarmMenu(UFarmInteractableComponent& Target);
 	void BuyUpgrade(EFarmUpgrade Stat);
+	void RepairFence(int32 Index);
 	void SetMenuOpen(bool bOpen);
 	void StartFarm();
 	bool IsShopping() const { return WeaponShop != nullptr; }
@@ -146,6 +147,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UFarmWeaponShop> WeaponShop;
+
+	float TowerScrollOffset = 0.f;
+	bool bReturnToTowers = false;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Farm", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UFarmAttachmentComponent> Attachments;

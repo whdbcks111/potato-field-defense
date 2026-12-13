@@ -8,6 +8,7 @@
 #include "Inventory/PotatoWalletComponent.h"
 #include "Item/FarmWeaponDefinition.h"
 #include "Gameplay/FarmTurret.h"
+#include "Gameplay/FarmRaidDirector.h"
 #include "Item/FarmTurretDefinition.h"
 
 #define LOCTEXT_NAMESPACE "FarmWeaponShop"
@@ -40,6 +41,19 @@ void UFarmWeaponShopRow::SetOffer(UFarmWeaponDefinition& Definition)
 	}
 }
 
+void UFarmWeaponShopRow::SetFence(AFarmRaidDirector& Director, int32 Index)
+{
+	Raid = &Director;
+	FenceIndex = Index;
+	WeaponIcon->SetBrushFromTexture(Director.GetFenceIcon());
+	WeaponName->SetText(Director.GetApproaches()[Index].Name);
+	PriceCount->SetText(FText::AsNumber(Director.GetRepairPrice()));
+	if (IngredientGroup)
+	{
+		IngredientGroup->SetVisibility(ESlateVisibility::Collapsed);
+	}
+}
+
 void UFarmWeaponShopRow::SetUpgrade(AFarmTurret* Tower, EFarmUpgrade Stat, UTexture2D* Icon)
 {
 	Upgrading = Tower;
@@ -59,7 +73,7 @@ void UFarmWeaponShopRow::SetUpgrade(AFarmTurret* Tower, EFarmUpgrade Stat, UText
 	WeaponIcon->SetBrushFromTexture(Icon);
 }
 
-void UFarmWeaponShopRow::RefreshUpgrade(int32 PotatoCount, const UFarmWeaponInventoryComponent& Inventory)
+void UFarmWeaponShopRow::RefreshUpgrade(const UPotatoWalletComponent& Wallet, const UFarmWeaponInventoryComponent& Inventory)
 {
 	const AFarmTurret* Tower = Upgrading.Get();
 	if (!Tower && !bHandUpgrade)
@@ -69,7 +83,19 @@ void UFarmWeaponShopRow::RefreshUpgrade(int32 PotatoCount, const UFarmWeaponInve
 	}
 	const FFarmUpgradeQuote Offer = bHandUpgrade ? Inventory.Quote(UpgradeStat) : Tower->Quote(UpgradeStat);
 	const bool bMax = Offer.Cost == 0;
-	const bool bEnough = PotatoCount >= Offer.Cost;
+	const bool bEnough = Wallet.CanPay(Offer.Cost, Offer.Ingredient, Offer.Required);
+	const bool bShort = Wallet.GetPotatoCount() < Offer.Cost;
+	const bool bSprout = Offer.Ingredient == EFarmIngredient::Sprout;
+	const FSlateColor Missing(FLinearColor(.64f, .08f, .035f, 1.f));
+	const FSlateColor Enough(FLinearColor(.045f, .082f, .031f, 1.f));
+	PriceCount->SetColorAndOpacity(bShort ? Missing : Enough);
+	if (IngredientGroup && IngredientPrice && IngredientIcon)
+	{
+		IngredientGroup->SetVisibility(Offer.Required > 0 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		IngredientIcon->SetBrushFromTexture(bSprout ? SproutTexture : CrystalTexture);
+		IngredientPrice->SetText(FText::AsNumber(Offer.Required));
+		IngredientPrice->SetColorAndOpacity(Wallet.Count(Offer.Ingredient) < Offer.Required ? Missing : Enough);
+	}
 	const bool bRange = UpgradeStat == EFarmUpgrade::Range;
 	const bool bSpeed = UpgradeStat == EFarmUpgrade::Speed;
 	const float Unit = bRange ? 100.f : 1.f;
@@ -82,14 +108,29 @@ void UFarmWeaponShopRow::RefreshUpgrade(int32 PotatoCount, const UFarmWeaponInve
 	PriceGroup->SetVisibility(bMax ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	PriceCount->SetText(FText::AsNumber(Offer.Cost));
 	OfferButton->SetIsEnabled(!bMax && bEnough);
-	OfferLabel->SetText(bMax ? LOCTEXT("Max", "최대") : bEnough ? LOCTEXT("Enhance", "강화") : LOCTEXT("NeedPotatoes", "감자 부족"));
+	const FText Need = bSprout ? LOCTEXT("Sprouts", "새순 부족") : LOCTEXT("Stones", "결정 부족");
+	OfferLabel->SetText(bMax ? LOCTEXT("Max", "최대") : bEnough ? LOCTEXT("Enhance", "강화") :
+		bShort ? LOCTEXT("NeedPotatoes", "감자 부족") : Need);
 }
 
 void UFarmWeaponShopRow::Refresh(const UPotatoWalletComponent& Wallet, const UFarmWeaponInventoryComponent& Inventory)
 {
+	if (FenceIndex != INDEX_NONE)
+	{
+		const bool bRepaired = !Raid.IsValid() || Raid->GetApproaches()[FenceIndex].bRepaired;
+		const bool bReady = !bRepaired && Wallet.GetPotatoCount() >= Raid->GetRepairPrice();
+		PriceGroup->SetVisibility(bRepaired ? ESlateVisibility::Hidden : ESlateVisibility::HitTestInvisible);
+		OfferButton->SetIsEnabled(bReady);
+		OfferLabel->SetText(bRepaired ? LOCTEXT("Sealed", "보강 완료") : bReady ? LOCTEXT("Repair", "보강") : LOCTEXT("NeedPotatoes", "감자 부족"));
+		if (ItemSummary)
+		{
+			ItemSummary->SetText(bRepaired ? LOCTEXT("Detour", "좀비가 굽은 길로 돌아와요") : LOCTEXT("Shortcut", "지름길을 막아 좀비를 늦춰요"));
+		}
+		return;
+	}
 	if (!Weapon)
 	{
-		RefreshUpgrade(Wallet.GetPotatoCount(), Inventory);
+		RefreshUpgrade(Wallet, Inventory);
 		return;
 	}
 	const bool bOwned = Inventory.Owns(*Weapon);
@@ -133,7 +174,11 @@ void UFarmWeaponShopRow::ActivateOffer()
 	if (AFarmPlayerController* Player = GetOwningPlayer<AFarmPlayerController>())
 	{
 		Punch(WeaponIcon, .23f);
-		if (Weapon)
+		if (FenceIndex != INDEX_NONE)
+		{
+			Player->RepairFence(FenceIndex);
+		}
+		else if (Weapon)
 		{
 			Player->PurchaseOrEquipWeapon(*Weapon);
 		}
