@@ -22,6 +22,7 @@ class AFarmImpactBurst : public AActor
 
 public:
 	AFarmImpactBurst();
+	static void Arc(UWorld& World, const UFarmCombatEffects* Effects, FVector Start, FVector End);
 	static void Spawn(UWorld& World, const UFarmCombatEffects* Effects, EFarmImpactKind Kind, const FVector& Position);
 
 protected:

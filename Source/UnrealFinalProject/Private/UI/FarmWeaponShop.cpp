@@ -5,6 +5,7 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "InputCoreTypes.h"
+#include "Audio/FarmSoundManager.h"
 #include "Gameplay/FarmTurret.h"
 #include "Item/FarmWeaponDefinition.h"
 #include "UI/FarmWeaponShopRow.h"
@@ -13,6 +14,8 @@ void UFarmWeaponShop::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
 	SetIsFocusable(true);
+	GearTab->OnClicked.AddDynamic(this, &UFarmWeaponShop::ShowGear);
+	TowerTab->OnClicked.AddDynamic(this, &UFarmWeaponShop::ShowTowers);
 	CloseButton->OnClicked.AddDynamic(this, &UFarmWeaponShop::Close);
 }
 
@@ -33,10 +36,36 @@ void UFarmWeaponShop::ShowOffers(const TArray<TObjectPtr<UFarmWeaponDefinition>>
 			ShopOffers->AddChildToVerticalBox(Row);
 		}
 	}
+	Filter(false);
+}
+
+void UFarmWeaponShop::ShowGear()
+{
+	Filter(false);
+	UFarmSoundManager::Cue(this, TEXT("Click"));
+}
+
+void UFarmWeaponShop::ShowTowers()
+{
+	Filter(true);
+	UFarmSoundManager::Cue(this, TEXT("Click"));
+}
+
+void UFarmWeaponShop::Filter(bool bTowers)
+{
+	const FLinearColor Active(.55f, .95f, .31f, 1.f);
+	GearTab->SetBackgroundColor(bTowers ? FLinearColor::White : Active);
+	TowerTab->SetBackgroundColor(bTowers ? Active : FLinearColor::White);
+	for (UWidget* Entry : ShopOffers->GetAllChildren())
+	{
+		const bool bShow = CastChecked<UFarmWeaponShopRow>(Entry)->IsTower() == bTowers;
+		Entry->SetVisibility(bShow ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+	}
 }
 
 void UFarmWeaponShop::ShowUpgrades(AFarmTurret& Tower)
 {
+	Catalog->SetVisibility(ESlateVisibility::Collapsed);
 	ShopTitle->SetText(NSLOCTEXT("Farm", "UpgradeTurret", "포탑 강화"));
 	ShopOffers->ClearChildren();
 	if (!OfferRowClass)

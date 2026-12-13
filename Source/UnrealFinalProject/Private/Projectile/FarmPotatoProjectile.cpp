@@ -1,5 +1,6 @@
 #include "Projectile/FarmPotatoProjectile.h"
 
+#include "Audio/FarmSoundManager.h"
 #include "Character/FarmMonster.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -8,6 +9,7 @@
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "GameFramework/DamageType.h"
+#include "Gameplay/FarmMonsterRegistry.h"
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Item/FarmTurretDefinition.h"
 #include "Effects/FarmSeedImpact.h"
@@ -47,6 +49,14 @@ void AFarmPotatoProjectile::Launch(const UFarmWeaponDefinition& Weapon, const FV
 	const bool bUseRing = Weapon.ImpactStyle == EFarmWeaponImpact::OrangeRing
 		|| (Weapon.ImpactStyle == EFarmWeaponImpact::ByRadius && SplashRadius > 0.0f);
 	ImpactKind = bUseRing ? EFarmImpactKind::Cannon : EFarmImpactKind::Slingshot;
+	if (Turret)
+	{
+		UFarmSoundManager::Cue(this, Turret->ArcRange > 0.f ? TEXT("Zap") : Turret->SlowDuration > 0.f ? TEXT("Frost") : bUseRing ? TEXT("Pop") : TEXT("Seed"), .22f);
+	}
+	else
+	{
+		UFarmSoundManager::Cue(this, Weapon.Volley > 1 ? TEXT("Corn") : bUseRing ? TEXT("Pop") : TEXT("Sling"), .43f);
+	}
 	TravelDirection = Direction;
 	Collision->IgnoreActorWhenMoving(GetOwner(), true);
 	Collision->SetSphereRadius(6.0f * Weapon.ProjectileScale);
@@ -65,6 +75,38 @@ void AFarmPotatoProjectile::Impact(const FHitResult& Hit)
 	if (DirectHit)
 	{
 		Targets.Add(DirectHit);
+	}
+	if (DirectHit && Turret && Turret->ArcRange > 0.f)
+	{
+		AFarmMonster* From = DirectHit;
+		const auto& Monsters = GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->GetMonsters();
+		while (Targets.Num() < 3)
+		{
+			AFarmMonster* Next = nullptr;
+			double Best = FMath::Square(Turret->ArcRange);
+			for (const auto& Ref : Monsters)
+			{
+				auto* Other = Ref.Get();
+				if (!Other || Targets.Contains(Other) || Other->GetHealth() <= 0.f)
+				{
+					continue;
+				}
+				const double Distance = FVector::DistSquared2D(From->GetActorLocation(), Other->GetActorLocation());
+				if (Distance < Best)
+				{
+					Best = Distance;
+					Next = Other;
+				}
+			}
+			if (!Next)
+			{
+				break;
+			}
+			Targets.Add(Next);
+			AFarmImpactBurst::Arc(*GetWorld(), CombatEffects, From->GetActorLocation(), Next->GetActorLocation());
+			AFarmSeedImpact::Play(*GetWorld(), *Turret, Next->GetActorLocation());
+			From = Next;
+		}
 	}
 	if (SplashRadius > 0.0f)
 	{

@@ -50,11 +50,19 @@ bool UFarmWeaponAttackComponent::TryFire(APawn& Pawn, const UFarmWeaponDefinitio
 	Spawn.Owner = &Pawn;
 	Spawn.Instigator = &Pawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	if (AFarmPotatoProjectile* Shot = GetWorld()->SpawnActor<AFarmPotatoProjectile>(Start, Direction.Rotation(), Spawn))
+	bool bFired = false;
+	for (int32 Index = 0; Index < Weapon.Volley; ++Index)
 	{
-		Shot->Launch(Weapon, Direction);
-		NextAllowedAttack = Now + Weapon.AttackInterval;
-		return true;
+		const FVector Aim = Direction.RotateAngleAxis((Index - .5f * (Weapon.Volley - 1)) * 13.f, FVector::UpVector);
+		if (auto* Shot = GetWorld()->SpawnActor<AFarmPotatoProjectile>(Start, Aim.Rotation(), Spawn))
+		{
+			Shot->Launch(Weapon, Aim);
+			bFired = true;
+		}
 	}
-	return false;
+	if (bFired)
+	{
+		NextAllowedAttack = Now + Weapon.AttackInterval;
+	}
+	return bFired;
 }

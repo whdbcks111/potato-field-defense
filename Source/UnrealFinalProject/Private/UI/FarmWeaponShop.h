@@ -29,6 +29,23 @@ private:
 	UFUNCTION()
 	void Close();
 
+	UFUNCTION()
+	void ShowGear();
+
+	UFUNCTION()
+	void ShowTowers();
+
+	void Filter(bool bTowers);
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> GearTab;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> TowerTab;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UWidget> Catalog;
+
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> CloseButton;
 

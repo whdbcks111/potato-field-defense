@@ -21,6 +21,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (Units = "s", ClampMin = "0"))
 	float SlowDuration = 0.0f;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (Units = "cm", ClampMin = "0", Tooltip = "명중 후 다음 적으로 옮겨갈 수 있는 최대 거리"))
+	float ArcRange = 0.f;
+
 	UPROPERTY(EditDefaultsOnly, Category = "Impact")
 	TObjectPtr<UTexture2D> ImpactSheet;
 

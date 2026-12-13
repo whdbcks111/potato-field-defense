@@ -7,6 +7,7 @@
 #include "Inventory/FarmWeaponInventoryComponent.h"
 #include "Item/FarmWeaponDefinition.h"
 #include "Gameplay/FarmTurret.h"
+#include "Item/FarmTurretDefinition.h"
 
 #define LOCTEXT_NAMESPACE "FarmWeaponShop"
 
@@ -16,12 +17,17 @@ void UFarmWeaponShopRow::NativeOnInitialized()
 	OfferButton->OnClicked.AddDynamic(this, &UFarmWeaponShopRow::ActivateOffer);
 }
 
+bool UFarmWeaponShopRow::IsTower() const
+{
+	return Weapon && Weapon->IsA<UFarmTurretDefinition>();
+}
+
 void UFarmWeaponShopRow::SetOffer(UFarmWeaponDefinition& Definition)
 {
 	Weapon = &Definition;
 	WeaponIcon->SetBrushFromTexture(Definition.Icon);
 	WeaponName->SetText(Definition.DisplayName);
-	PriceCount->SetText(FText::AsNumber(Definition.PotatoPrice));
+	PriceCount->SetText(FText::Format(LOCTEXT("Detail", "{0}    {1}"), FText::AsNumber(Definition.PotatoPrice), Definition.Summary));
 }
 
 void UFarmWeaponShopRow::SetUpgrade(AFarmTurret& Tower, EFarmUpgrade Stat, UTexture2D* Icon)

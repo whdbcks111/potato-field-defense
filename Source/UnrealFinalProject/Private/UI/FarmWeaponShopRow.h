@@ -18,6 +18,7 @@ class UFarmWeaponShopRow : public UUserWidget
 
 public:
 	void SetUpgrade(AFarmTurret& Tower, EFarmUpgrade Stat, UTexture2D* Icon);
+	bool IsTower() const;
 	void SetOffer(UFarmWeaponDefinition& Definition);
 	void Refresh(int32 PotatoCount, const UFarmWeaponInventoryComponent& Inventory);
 

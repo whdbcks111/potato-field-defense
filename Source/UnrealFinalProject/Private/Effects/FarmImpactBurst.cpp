@@ -48,6 +48,39 @@ AFarmImpactBurst::AFarmImpactBurst()
 	}
 }
 
+void AFarmImpactBurst::Arc(UWorld& World, const UFarmCombatEffects* Effects, FVector Start, FVector End)
+{
+	if (!Effects || !Effects->ParticleMaterial || World.GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	auto* Burst = World.SpawnActor<AFarmImpactBurst>(Start, FRotator::ZeroRotator);
+	if (!Burst)
+	{
+		return;
+	}
+	Burst->SetActorTickEnabled(false);
+	Burst->SetLifeSpan(.16f);
+	TintMesh(*Burst->Accent, *Effects, FLinearColor(2.2f, 1.95f, 5.f));
+	TintMesh(*Burst->Fragments, *Effects, FLinearColor(1.f, .45f, 3.5f));
+	const FVector Span = End - Start;
+	const FVector Side = FVector::CrossProduct(Span, FVector::UpVector).GetSafeNormal();
+	FVector Previous = FVector::ZeroVector;
+	constexpr int32 Sections = 6;
+	for (int32 Index = 1; Index <= Sections; ++Index)
+	{
+		const float Alpha = float(Index) / Sections;
+		const float Offset = Index == Sections ? 0.f : (Index % 2 ? 13.f : -13.f);
+		const FVector Point = Span * Alpha + Side * Offset + FVector::UpVector * (Alpha * (1.f - Alpha) * 95.f);
+		const FVector Segment = Point - Previous;
+		const FVector Center = (Previous + Point) * .5;
+		const double Length = (Segment.Size() + 2.) / 100.;
+		Burst->Accent->AddInstance(FTransform(Segment.Rotation(), Center, FVector(Length, .052, .052)));
+		Burst->Fragments->AddInstance(FTransform(Segment.Rotation(), Center - FVector::UpVector * 5., FVector(Length, .026, .026)));
+		Previous = Point;
+	}
+}
+
 void AFarmImpactBurst::Spawn(UWorld& World, const UFarmCombatEffects* Effects, EFarmImpactKind Kind, const FVector& Position)
 {
 	if (!Effects || !Effects->ParticleMaterial || World.GetNetMode() == NM_DedicatedServer)

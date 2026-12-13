@@ -24,6 +24,12 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Weapon")
 	FText DisplayName;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Shop")
+	FText Summary;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (ClampMin = "1", ClampMax = "7"))
+	int32 Volley = 1;
+
 	UPROPERTY(EditDefaultsOnly, Category = "Shop", meta = (ClampMin = "1", Tooltip = "무기를 처음 사는 데 필요한 감자의 수"))
 	int32 PotatoPrice = 1;
 
