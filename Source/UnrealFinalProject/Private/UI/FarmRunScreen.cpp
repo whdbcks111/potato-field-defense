@@ -272,10 +272,14 @@ void UFarmRunScreen::UpdateTitle(float Delta)
 	}
 	Age += Delta;
 	const double Sway = FMath::Sin(Age * .27);
-	const FRotator Facing(-15.5 + .4 * Sway, 17.0 + 2.0 * Sway, 0);
+	const FRotator Facing(-6.0 + .25 * Sway, 17.0 + 2.0 * Sway, 0);
 	const FVector Aim = Origin + FVector(0, 0, 3) - Facing.RotateVector(FVector::RightVector) * 90.0;
 	Camera->SetActorLocationAndRotation(Aim - Facing.Vector() * 501., Facing);
-	Player->GetPawn()->SetActorRotation(FRotator(0, 193, 0));
+	if (APawn* Farmer = Player->GetPawn())
+	{
+		const FVector ToCamera = Camera->GetActorLocation() - Farmer->GetActorLocation();
+		Farmer->SetActorRotation(FRotator(0, ToCamera.Rotation().Yaw, 0));
+	}
 	if (FarmLogo)
 	{
 		FarmLogo->SetRenderTranslation(FVector2D(0, 6 * FMath::Sin(Age * 1.65f)));
