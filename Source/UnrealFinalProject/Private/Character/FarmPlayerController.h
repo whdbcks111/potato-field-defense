@@ -6,6 +6,7 @@
 class UFarmHarvestHUD;
 class UFarmRunScreen;
 class UFarmSoundBank;
+class AFarmRaidDirector;
 class AFarmTurret;
 class UFarmTurretDefinition;
 class UFarmInteractionComponent;
@@ -76,14 +77,22 @@ private:
 	void BeginPlacement(UFarmTurretDefinition& Offer);
 	void FinishPlacement(bool bConfirm);
 	void UpdatePlacementCamera(float DeltaTime);
+	void PanPlacementCamera(const AFarmRaidDirector& Raid, float DeltaTime);
 	void ResetPlacementCamera();
 
 	UPROPERTY(EditDefaultsOnly, Category = "Farm|Camera", meta = (ClampMin = "1.0", ClampMax = "2.0", ToolTip = "포탑 배치 중 농부를 따라가는 카메라의 거리 배율"))
-	float PlacementZoom = 1.55f;
+	float PlacementZoom = 1.95f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Farm|Camera", meta = (ClampMin = "1.0", ClampMax = "2.0", ToolTip = "웨이브와 남은 적 정리 중 시야 배율"))
+	float WaveZoom = 1.55f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Farm|Camera", meta = (ClampMin = "0", Units = "cm/s", ToolTip = "포탑 배치 중 화면 가장자리에서 카메라가 이동하는 최대 속도"))
+	float PlacementPanSpeed = 2600.f;
 
 	TWeakObjectPtr<USpringArmComponent> PlacementArm;
+	FVector NormalTargetOffset = FVector::ZeroVector;
 	float NormalArmLength = 0.f;
-	float PlacementBlend = 0.f;
+	float CameraScale = 1.f;
 
 	void RestoreInput();
 
