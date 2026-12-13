@@ -378,8 +378,8 @@ void UFarmRunScreen::ShowCollection()
 			}
 		}
 	}
-	Collected->SetText(Titles.IsEmpty() ? LOCTEXT("NoGift", "첫 보상  ·  3웨이브 클리어") :
-		FText::Join(LOCTEXT("Join", "   ·   "), Titles));
+	Collected->SetText(Titles.IsEmpty() ? LOCTEXT("NoGift", "3웨이브 클리어 시 첫 증강 획득") :
+		FText::Join(LOCTEXT("Join", ", "), Titles));
 }
 
 void UFarmRunScreen::Choose(int32 Index)
