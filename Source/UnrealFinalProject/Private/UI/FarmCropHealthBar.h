@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Blueprint/UserWidget.h"
+#include "UI/FarmMotionWidget.h"
 #include "FarmCropHealthBar.generated.h"
 
 class UProgressBar;
@@ -8,7 +8,7 @@ class UWidgetComponent;
 class USceneComponent;
 
 UCLASS(Abstract)
-class UFarmCropHealthBar : public UUserWidget
+class UFarmCropHealthBar : public UFarmMotionWidget
 {
 	GENERATED_BODY()
 

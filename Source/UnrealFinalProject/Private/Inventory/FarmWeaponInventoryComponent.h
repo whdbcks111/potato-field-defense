@@ -1,10 +1,22 @@
 #pragma once
 
 #include "Components/ActorComponent.h"
+#include "Item/FarmGearLevels.h"
 #include "FarmWeaponInventoryComponent.generated.h"
 
 class UFarmWeaponDefinition;
 class UPotatoWalletComponent;
+
+USTRUCT()
+struct FFarmOwnedWeapon
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Transient)
+	TObjectPtr<UFarmWeaponDefinition> Stats;
+
+	FFarmGearLevels Levels;
+};
 
 UCLASS()
 class UFarmWeaponInventoryComponent : public UActorComponent
@@ -13,6 +25,9 @@ class UFarmWeaponInventoryComponent : public UActorComponent
 
 public:
 	bool PurchaseOrEquip(UFarmWeaponDefinition& Weapon, UPotatoWalletComponent& Wallet);
+	const UFarmWeaponDefinition* EquippedStats() const;
+	FFarmUpgradeQuote Quote(EFarmUpgrade Stat) const;
+	bool Upgrade(EFarmUpgrade Stat, UPotatoWalletComponent& Wallet);
 	bool Owns(const UFarmWeaponDefinition& Weapon) const { return OwnedWeapons.Contains(&Weapon); }
 
 	UFUNCTION(BlueprintPure, Category = "Weapons")
@@ -20,7 +35,7 @@ public:
 
 private:
 	UPROPERTY(Transient)
-	TArray<TObjectPtr<UFarmWeaponDefinition>> OwnedWeapons;
+	TMap<TObjectPtr<UFarmWeaponDefinition>, FFarmOwnedWeapon> OwnedWeapons;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UFarmWeaponDefinition> EquippedWeapon;

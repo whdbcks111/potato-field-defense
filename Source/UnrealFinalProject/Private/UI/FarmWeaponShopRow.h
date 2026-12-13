@@ -1,8 +1,9 @@
 #pragma once
 
-#include "Blueprint/UserWidget.h"
+#include "UI/FarmMotionWidget.h"
 #include "FarmWeaponShopRow.generated.h"
 
+class UPotatoWalletComponent;
 class UButton;
 class UFarmWeaponDefinition;
 class UFarmWeaponInventoryComponent;
@@ -12,15 +13,15 @@ enum class EFarmUpgrade : uint8;
 class UTextBlock;
 
 UCLASS(Abstract)
-class UFarmWeaponShopRow : public UUserWidget
+class UFarmWeaponShopRow : public UFarmMotionWidget
 {
 	GENERATED_BODY()
 
 public:
-	void SetUpgrade(AFarmTurret& Tower, EFarmUpgrade Stat, UTexture2D* Icon);
+	void SetUpgrade(AFarmTurret* Tower, EFarmUpgrade Stat, UTexture2D* Icon);
 	bool IsTower() const;
 	void SetOffer(UFarmWeaponDefinition& Definition);
-	void Refresh(int32 PotatoCount, const UFarmWeaponInventoryComponent& Inventory);
+	void Refresh(const UPotatoWalletComponent& Wallet, const UFarmWeaponInventoryComponent& Inventory);
 
 protected:
 	virtual void NativeOnInitialized() override;
@@ -28,7 +29,26 @@ protected:
 private:
 	UFUNCTION()
 	void ActivateOffer();
-	void RefreshUpgrade(int32 PotatoCount);
+	void RefreshUpgrade(int32 PotatoCount, const UFarmWeaponInventoryComponent& Inventory);
+	bool bHandUpgrade = false;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> ItemSummary;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> IngredientGroup;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> IngredientIcon;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> IngredientPrice;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Craft")
+	TObjectPtr<UTexture2D> SproutTexture;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Craft")
+	TObjectPtr<UTexture2D> CrystalTexture;
 
 	TWeakObjectPtr<AFarmTurret> Upgrading;
 	EFarmUpgrade UpgradeStat{};

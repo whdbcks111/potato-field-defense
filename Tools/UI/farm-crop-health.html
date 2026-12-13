@@ -24,8 +24,9 @@ a { display: inline-block; margin: 8px 8px 0 0; padding: 6px 9px; color: inherit
 <script>
 function render(paint) {
   const canvas = document.createElement('canvas');
-  canvas.width = 176;
-  canvas.height = 28;
+  canvas.width = 88;
+  canvas.height = 14;
+  canvas.getContext('2d').scale(.5,.5);
   paint(canvas.getContext('2d'));
   return canvas.toDataURL('image/png');
 }
@@ -44,6 +45,7 @@ const fill = render(ctx => capsule(ctx,0,0,176,28,'#ffffff'));
 for (const element of document.querySelectorAll('.track')) element.style.backgroundImage = 'url('+track+')';
 for (const [name,data] of [['T_CropHealthTrack',track],['T_CropHealthFill',fill]]) {
   const download = document.createElement('a');
+  download.id = name;
   download.href = data;
   download.download = name+'.png';
   download.textContent = name;

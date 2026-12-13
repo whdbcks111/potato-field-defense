@@ -1,4 +1,7 @@
 #include "Gameplay/PotatoHarvestComponent.h"
+#include "Gameplay/FarmPerks.h"
+#include "Gameplay/FarmTurret.h"
+#include "Item/FarmTurretDefinition.h"
 
 #include "Audio/FarmSoundManager.h"
 #include "Character/FarmPlayerController.h"
@@ -79,6 +82,7 @@ void UPotatoHarvestComponent::BeginPlay()
 		RuinedSoil->RegisterComponent();
 	}
 
+	PlantingBounds.Init();
 	Plants.Reserve(PlantTransforms.Num());
 	for (const FTransform& Transform : PlantTransforms)
 	{
@@ -96,40 +100,92 @@ void UPotatoHarvestComponent::BeginPlay()
 		Target->SetRelativeLocation(Transform.GetLocation());
 		Target->RegisterComponent();
 		Plants.Add(Target);
+		PlantingBounds += Transform.GetLocation();
 	}
 
+	RefreshGrowthTimer();
+}
+
+float UPotatoHarvestComponent::GrowthDelay(const UPotatoPlantTarget& Plant) const
+{
+	return FMath::Max(.1f, GrowthInterval) / Plant.Cultivation.GrowthRate;
+}
+
+void UPotatoHarvestComponent::CollectBeneficiaries(const FFarmCultivation& Bonus,
+	TArray<TWeakObjectPtr<UPotatoPlantTarget>>& Out) const
+{
+	for (UPotatoPlantTarget* Plant : Plants)
+	{
+		if (Bonus.Improves(Plant->Cultivation))
+		{
+			Out.Add(Plant);
+		}
+	}
+}
+
+void UPotatoHarvestComponent::RefreshCultivation(const TArray<TWeakObjectPtr<AFarmTurret>>& Towers)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	for (UPotatoPlantTarget* Plant : Plants)
+	{
+		FFarmCultivation Bonus;
+		for (const auto& Ref : Towers)
+		{
+			const AFarmTurret* Tower = Ref.Get();
+			if (Tower && Tower->GetOffer().Covers(Tower->GetActorLocation(), Plant->GetComponentLocation()))
+			{
+				Bonus.Include(Tower->GetOffer().Cultivation);
+			}
+		}
+
+		// 사거리가 바뀌어도 이미 진행한 성장 시간의 비율을 보존한다.
+		if (Plant->StageIndex < StageCount - 1 && Bonus.GrowthRate != Plant->Cultivation.GrowthRate)
+		{
+			const double Remaining = FMath::Max(0., Plant->NextGrowthRollAt - Now);
+			Plant->NextGrowthRollAt = Now + Remaining * Plant->Cultivation.GrowthRate / Bonus.GrowthRate;
+		}
+		Plant->Cultivation = Bonus;
+	}
 	RefreshGrowthTimer();
 }
 
 void UPotatoHarvestComponent::RefreshGrowthTimer()
 {
 	FTimerManager& Timers = GetWorld()->GetTimerManager();
-	const bool bNeedsGrowth = GrowthChance > 0.0f && Plants.ContainsByPredicate([](const auto& Plant)
+	double Next = TNumericLimits<double>::Max();
+	for (const auto& Plant : Plants)
 	{
-		return Plant->StageIndex < StageCount - 1;
-	});
-	if (!bNeedsGrowth)
+		if (Plant->StageIndex < StageCount - 1)
+		{
+			Next = FMath::Min(Next, Plant->NextGrowthRollAt);
+		}
+	}
+	if (GrowthChance <= 0.f || Next == TNumericLimits<double>::Max())
 	{
 		Timers.ClearTimer(GrowthTimer);
+		return;
 	}
-	else if (!Timers.IsTimerActive(GrowthTimer))
-	{
-		Timers.SetTimer(GrowthTimer, this, &UPotatoHarvestComponent::RollGrowth, GetGrowthInterval(), true);
-	}
+	// 밭마다 가장 일찍 판정할 포기에 맞춰 타이머 하나만 예약한다.
+	const float Delay = FMath::Max(.001, Next - GetWorld()->GetTimeSeconds());
+	Timers.SetTimer(GrowthTimer, this, &UPotatoHarvestComponent::RollGrowth, Delay, false);
 }
 
 void UPotatoHarvestComponent::RollGrowth()
 {
+	const float Chance = GrowthChance * (GetWorld()->GetSubsystem<UFarmPerks>()->Has(EFarmPerk::Rain) ? 1.7f : 1.f);
 	const double Now = GetWorld()->GetTimeSeconds();
 	for (UPotatoPlantTarget* Plant : Plants)
 	{
-		if (Plant->StageIndex == StageCount - 1 || Now < Plant->NextGrowthRollAt
-			|| (GrowthChance < 1.0f && FMath::FRand() >= GrowthChance))
+		if (Plant->StageIndex == StageCount - 1 || Now < Plant->NextGrowthRollAt)
 		{
 			continue;
 		}
-
-		SetPlantStage(*Plant, Plant->StageIndex + 1);
+		// 실패한 포기도 다음 간격을 온전히 기다린다.
+		Plant->NextGrowthRollAt = FMath::Max(Now, Plant->NextGrowthRollAt + GrowthDelay(*Plant));
+		if (Chance >= 1.f || FMath::FRand() < Chance)
+		{
+			SetPlantStage(*Plant, Plant->StageIndex + 1);
+		}
 	}
 	RefreshGrowthTimer();
 }
@@ -179,10 +235,11 @@ bool UPotatoHarvestComponent::TryHarvest(UPotatoPlantTarget& Target, APlayerCont
 		return false;
 	}
 
-	Target.NextGrowthRollAt = GetWorld()->GetTimeSeconds() + GetGrowthInterval();
+	Target.NextGrowthRollAt = GetWorld()->GetTimeSeconds() + GrowthDelay(Target);
 	RefreshGrowthTimer();
 	UFarmSoundManager::Cue(this, TEXT("Harvest"));
-	Wallet->StoreHarvest(FMath::RandRange(1, 3), Target.GetComponentLocation());
+	const int32 Extra = GetWorld()->GetSubsystem<UFarmPerks>()->Has(EFarmPerk::Basket) ? 1 : 0;
+	Wallet->StoreHarvest(FMath::RandRange(1, 3) + Extra, Target.GetComponentLocation());
 	return true;
 }
 
@@ -200,6 +257,55 @@ UPotatoPlantTarget* UPotatoHarvestComponent::FindClosestPlant(const FVector& Pos
 		}
 	}
 	return Closest;
+}
+
+// 두둑은 충돌이 없다. 파괴된 포기도 처음 심은 면의 높이와 범위는 유지한다.
+double UPotatoHarvestComponent::GroundHeight(const FVector& Position, float Radius) const
+{
+	if (!PlantingBounds.IsValid || StageVisuals.IsEmpty())
+	{
+		return Position.Z;
+	}
+	const FTransform& Layout = StageVisuals[0]->GetComponentTransform();
+	const FVector Local = Layout.InverseTransformPosition(Position);
+	const FVector Nearest = Layout.TransformPosition(PlantingBounds.GetClosestPointTo(Local));
+	constexpr float RowMargin = 100.f;
+	return FVector::DistSquared2D(Position, Nearest) <= FMath::Square(Radius + RowMargin)
+		? FMath::Max(Nearest.Z + 1.0, Position.Z) : Position.Z;
+}
+
+void UPotatoHarvestComponent::MendSurvivors()
+{
+	for (UPotatoPlantTarget* Plant : Plants)
+	{
+		if (Plant->HitsUntilRuined < UPotatoPlantTarget::MaxHealth)
+		{
+			Plant->HitsUntilRuined = UPotatoPlantTarget::MaxHealth;
+			ShowPlantHealth(*Plant);
+		}
+	}
+}
+
+void UPotatoHarvestComponent::CollectPlants(TArray<FVector>& Out) const
+{
+	for (const auto& Plant : Plants)
+	{
+		Out.Add(Plant->GetComponentLocation());
+	}
+}
+
+void UPotatoHarvestComponent::DamageArea(FVector Center, float Radius)
+{
+	// 파괴 시 배열에서 제거되므로 뒤에서부터 판정한다.
+	for (int32 Index = Plants.Num() - 1; Index >= 0; --Index)
+	{
+		UPotatoPlantTarget* Plant = Plants[Index];
+		const FVector Delta = Plant->GetComponentLocation() - Center;
+		if (Delta.SizeSquared2D() <= FMath::Square(Radius))
+		{
+			DamagePlant(*Plant, Delta.GetSafeNormal2D());
+		}
+	}
 }
 
 void UPotatoHarvestComponent::ShowPlantHealth(UPotatoPlantTarget& Target) const
@@ -223,7 +329,14 @@ bool UPotatoHarvestComponent::DamagePlant(UPotatoPlantTarget& Target, const FVec
 		return false;
 	}
 	UFarmSoundManager::Cue(this, TEXT("Impact"), .41f);
-	--Target.HitsUntilRuined;
+	if (!Target.bUsedMulch && GetWorld()->GetSubsystem<UFarmPerks>()->Has(EFarmPerk::Mulch))
+	{
+		Target.bUsedMulch = true;
+	}
+	else
+	{
+		--Target.HitsUntilRuined;
+	}
 	if (CombatEffects && CombatEffects->HitFlashMaterial && GetWorld()->GetNetMode() != NM_DedicatedServer)
 	{
 		Target.StartHitVisual(Visual, CombatEffects->HitFlashMaterial, Direction);
@@ -418,6 +531,10 @@ void UPotatoPlantTarget::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 FText UPotatoPlantTarget::GetInteractionText() const
 {
+	if (Cultivation.HarvestTimeScale < 1.f)
+	{
+		return FText::Format(LOCTEXT("FastHarvest", "빠른 수확 {0}초"), FText::AsNumber(GetHoldDuration()));
+	}
 	return LOCTEXT("HarvestPotato", "감자 캐기");
 }
 

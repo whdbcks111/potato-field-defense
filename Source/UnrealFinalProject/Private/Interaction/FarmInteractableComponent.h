@@ -14,7 +14,7 @@ public:
 	UFarmInteractableComponent();
 
 	float GetInteractionRange() const { return InteractionRange; }
-	float GetHoldDuration() const { return HoldDuration; }
+	virtual float GetHoldDuration() const { return HoldDuration; }
 	virtual FVector GetInteractionPoint(const FVector& Origin) const { return GetComponentLocation(); }
 	virtual FText GetInteractionText() const;
 	virtual bool IsAvailable() const { return true; }

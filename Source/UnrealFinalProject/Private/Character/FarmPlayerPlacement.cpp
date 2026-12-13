@@ -9,7 +9,7 @@
 
 void AFarmPlayerController::BeginPlacement(UFarmTurretDefinition& Offer)
 {
-	if (Preview || PotatoWallet->GetPotatoCount() < Offer.PotatoPrice)
+	if (Preview || !PotatoWallet->CanCraft(Offer))
 	{
 		return;
 	}
@@ -38,7 +38,7 @@ void AFarmPlayerController::FinishPlacement(bool bConfirm)
 	if (bConfirm)
 	{
 		const int32 Price = Preview->GetOffer().PotatoPrice;
-		if (!Preview->UpdatePlacement(*this) || !PotatoWallet->TrySpend(Price))
+		if (!Preview->UpdatePlacement(*this) || !PotatoWallet->TryCraft(Preview->GetOffer()))
 		{
 			UFarmSoundManager::Cue(this, TEXT("Invalid"));
 			return;

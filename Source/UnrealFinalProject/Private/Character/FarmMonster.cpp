@@ -5,6 +5,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/WidgetComponent.h"
 #include "Gameplay/FarmMonsterRegistry.h"
+#include "Gameplay/FarmPerks.h"
 #include "Gameplay/FarmTurret.h"
 #include "Materials/MaterialInterface.h"
 #include "UI/FarmCropHealthBar.h"
@@ -78,15 +79,18 @@ void AFarmMonster::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void AFarmMonster::StartRaid(const TArray<TWeakObjectPtr<UPotatoHarvestComponent>>& InPlots, float HealthScale, float SpeedScale)
 {
-	MaxHealth *= HealthScale;
+	MaxHealth *= HealthScale * (bElite ? 1.6f : 1.f);
 	Health = MaxHealth;
-	GetCharacterMovement()->MaxWalkSpeed *= SpeedScale;
+	UnslowedSpeed = GetCharacterMovement()->MaxWalkSpeed * SpeedScale * (bElite ? 1.14f : 1.f);
+	UpdatePace(GetWorld()->GetTimeSeconds());
+	NextSkill = GetWorld()->GetTimeSeconds() + 1.5;
 	Plots = InPlots;
 	FindPlant();
 }
 
 void AFarmMonster::FindPlant()
 {
+	Warnings.Reset();
 	TargetPlot.Reset();
 	TargetPlant.Reset();
 	ImpactAt = 0.0;
@@ -113,25 +117,18 @@ void AFarmMonster::ApplyFrost(float Duration)
 {
 	if (Duration > 0.0f && Health > 0.0f)
 	{
-		if (FrostUntil <= 0.0)
-		{
-			UnslowedSpeed = GetCharacterMovement()->MaxWalkSpeed;
-			GetCharacterMovement()->MaxWalkSpeed = UnslowedSpeed * (1.0f - FrostPenalty);
-		}
-		FrostUntil = FMath::Max(FrostUntil, GetWorld()->GetTimeSeconds() + Duration);
+		const double Now = GetWorld()->GetTimeSeconds();
+		FrostUntil = FMath::Max(FrostUntil, Now + Duration);
+		UpdatePace(Now);
 	}
 }
 
 void AFarmMonster::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (FrostUntil > 0.0 && GetWorld()->GetTimeSeconds() >= FrostUntil)
-	{
-		GetCharacterMovement()->MaxWalkSpeed = UnslowedSpeed;
-		FrostUntil = 0.0;
-	}
 	if (Health > 0.0f)
 	{
+		AdvanceTraits(GetWorld()->GetTimeSeconds());
 		HitFlash.Update(DeltaSeconds);
 	}
 	if (UpdateKnockback(DeltaSeconds) || Health <= 0.0f)
@@ -143,9 +140,27 @@ void AFarmMonster::Tick(float DeltaSeconds)
 
 void AFarmMonster::UpdateBehavior(float DeltaSeconds)
 {
-	if (!TargetPlant.IsValid() || !TargetPlant->IsPlantAlive())
+	if ((!TargetPlant.IsValid() || !TargetPlant->IsPlantAlive()) && Warnings.IsEmpty())
 	{
 		FindPlant();
+	}
+	if (!Warnings.IsEmpty())
+	{
+		if (GetWorld()->GetTimeSeconds() >= ImpactAt)
+		{
+			OnImpact();
+			if (AFarmRaidDirector* Raid = GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->GetDirector())
+			{
+				for (const FFarmWarning& Warning : Warnings)
+				{
+					Raid->StrikeArea(Warning.Center, Warning.Radius);
+					AFarmImpactBurst::Spawn(*GetWorld(), CombatEffects, EFarmImpactKind::Cannon, Warning.Center);
+				}
+			}
+			Warnings.Reset();
+			ImpactAt = 0.;
+		}
+		return;
 	}
 	UPotatoPlantTarget* Plant = TargetPlant.Get();
 	if (!Plant)
@@ -197,6 +212,7 @@ void AFarmMonster::Strike(UPotatoPlantTarget& Plant, const FVector& Direction, d
 	bPlayingWalk = false;
 	ImpactAt = Now + AttackWindup;
 	NextAttackAt = Now + AttackInterval;
+	Telegraph(Plant);
 	if (const UPotatoHarvestComponent* Plot = TargetPlot.Get())
 	{
 		Plot->ShowPlantHealth(Plant);
@@ -216,6 +232,10 @@ void AFarmMonster::PerformPlantAttack_Implementation(UPotatoPlantTarget* Plant, 
 {
 	if (UPotatoHarvestComponent* Plot = TargetPlot.Get(); Plot && Plant && Plant == TargetPlant.Get())
 	{
+		if (Trait == EFarmTrait::Spore)
+		{
+			AFarmImpactBurst::Arc(*GetWorld(), CombatEffects, GetActorLocation(), Plant->GetComponentLocation());
+		}
 		Plot->DamagePlant(*Plant, Direction);
 	}
 }
@@ -226,6 +246,20 @@ float AFarmMonster::TakeDamage(float DamageAmount, const FDamageEvent& DamageEve
 	if (Health <= 0.0f)
 	{
 		return 0.0f;
+	}
+	if (Trait == EFarmTrait::Shell && DamageAmount > 0.f && ExposedUntil <= GetWorld()->GetTimeSeconds())
+	{
+		DamageAmount = FMath::Max(DamageAmount * .5f, DamageAmount - .8f);
+	}
+	if (ExposedUntil > GetWorld()->GetTimeSeconds())
+	{
+		DamageAmount *= 1.35f;
+	}
+	// 갑옷과 약점 효과가 반영된 실제 피해로 마무리 조건을 판단한다.
+	if (!bBoss && DamageAmount > 0.f && DamageEvent.IsOfType(FPointDamageEvent::ClassID)
+		&& Health - DamageAmount <= .12f * MaxHealth && GetWorld()->GetSubsystem<UFarmPerks>()->Has(EFarmPerk::Finish))
+	{
+		DamageAmount = Health;
 	}
 	const float Applied = FMath::Clamp(Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser), 0.0f, Health);
 	if (Applied <= 0.0f)
@@ -244,9 +278,10 @@ float AFarmMonster::TakeDamage(float DamageAmount, const FDamageEvent& DamageEve
 	}
 	// 포탑은 약하게 밀지만 이미 시작한 작물 공격은 끊지 않는다.
 	const bool bTowerHit = DamageCauser && Cast<AFarmTurret>(DamageCauser->GetOwner());
-	if (PushScale > 0.0f && (!bTowerHit || ImpactAt <= 0.0))
+	if (DamageCauser != this && PushScale > 0.0f && (!bTowerHit || ImpactAt <= 0.0))
 	{
 		const float Distance = bTowerHit ? 10.f : FMath::Lerp(56.f, 86.f, FMath::Clamp(Applied - 1.f, 0.f, 1.f));
+		Warnings.Reset();
 		KnockbackOffset = Away * Distance * PushScale;
 		KnockbackElapsed = 0.0f;
 		if (!bTowerHit)
@@ -259,7 +294,7 @@ float AFarmMonster::TakeDamage(float DamageAmount, const FDamageEvent& DamageEve
 	}
 	if (CombatEffects)
 	{
-		HitFlash.Start(*GetMesh(), CombatEffects->HitFlashMaterial);
+		HitFlash.Start(*BodyVisual(), CombatEffects->HitFlashMaterial);
 	}
 
 	Health -= Applied;
@@ -270,6 +305,7 @@ float AFarmMonster::TakeDamage(float DamageAmount, const FDamageEvent& DamageEve
 	}
 	if (Health <= 0.0f)
 	{
+		Warnings.Reset();
 		if (UFarmMonsterRegistry* Registry = GetWorld()->GetSubsystem<UFarmMonsterRegistry>())
 		{
 			Registry->Unregister(*this);
@@ -286,7 +322,11 @@ void AFarmMonster::LifeSpanExpired()
 {
 	if (Health <= 0.0f)
 	{
-		AFarmImpactBurst::Spawn(*GetWorld(), CombatEffects, EFarmImpactKind::ZombieDefeat, GetMesh()->Bounds.Origin);
+		AFarmImpactBurst::Spawn(*GetWorld(), CombatEffects, EFarmImpactKind::ZombieDefeat, BodyVisual()->Bounds.Origin);
+		if (AFarmRaidDirector* Director = GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->GetDirector())
+		{
+			Director->RollDrop(bBoss, bElite, BodyVisual()->Bounds.Origin);
+		}
 	}
 	Super::LifeSpanExpired();
 }

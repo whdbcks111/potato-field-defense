@@ -9,9 +9,14 @@
 #include "Components/TextBlock.h"
 #include "Interaction/FarmInteractableComponent.h"
 #include "Gameplay/FarmTurret.h"
+#include "Gameplay/FarmMonsterRegistry.h"
+#include "Gameplay/PotatoHarvestComponent.h"
+#include "Engine/Texture2D.h"
 #include "Item/FarmTurretDefinition.h"
 #include "Kismet/GameplayStatics.h"
 #include "Rendering/DrawElements.h"
+#include "Widgets/SLeafWidget.h"
+#include "Widgets/SOverlay.h"
 #include "Audio/FarmSoundManager.h"
 
 namespace
@@ -40,6 +45,23 @@ namespace
 	}
 }
 
+void UFarmHarvestHUD::ShowPlayHUD(bool bShow)
+{
+	if (bShow)
+	{
+		SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+		Arrive(this, FVector2D(0, -55), 0.f, .98f);
+	}
+	else if (GetCachedGeometry().GetLocalSize().IsNearlyZero())
+	{
+		SetVisibility(ESlateVisibility::Collapsed);
+	}
+	else
+	{
+		Depart(this, FVector2D(0, -80));
+	}
+}
+
 void UFarmHarvestHUD::SetInitialCount(int32 Count)
 {
 	ReceivedTotal = Count;
@@ -64,7 +86,15 @@ void UFarmHarvestHUD::ShowInteraction(const UFarmInteractableComponent* Target, 
 	if (bShowPrompt != bPromptVisible)
 	{
 		bPromptVisible = bShowPrompt;
-		InteractionPrompt->SetVisibility(bPromptVisible ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		if (bShowPrompt)
+		{
+			InteractionPrompt->SetVisibility(ESlateVisibility::HitTestInvisible);
+			Arrive(InteractionPrompt, FVector2D(0, 35), 0.f, .77f, .22f);
+		}
+		else
+		{
+			Depart(InteractionPrompt, FVector2D(0, 50), .12f);
+		}
 	}
 	if (!bShowPrompt)
 	{
@@ -73,9 +103,10 @@ void UFarmHarvestHUD::ShowInteraction(const UFarmInteractableComponent* Target, 
 		return;
 	}
 
-	if (Target != DisplayedTarget.Get())
+	if (Target != DisplayedTarget.Get() || Target->GetHoldDuration() != DisplayedDuration)
 	{
 		DisplayedTarget = Target;
+		DisplayedDuration = Target->GetHoldDuration();
 		InteractionText->SetText(Target->GetInteractionText());
 		HoldRing->SetVisibility(Target->GetHoldDuration() > 0.0f
 			? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
@@ -93,10 +124,36 @@ void UFarmHarvestHUD::ShowPotatoSpend(int32 Amount, int32 Total)
 void UFarmHarvestHUD::PlayHarvest(int32 Amount, int32 Total, const FVector& Position)
 {
 	ReceivedTotal = Total;
+	LaunchIcons(*PotatoIcon, Amount, Position);
+}
+
+void UFarmHarvestHUD::ShowIngredient(EFarmIngredient Ingredient, int32 Count, const FVector* Drop)
+{
+	const bool bSprout = Ingredient == EFarmIngredient::Sprout;
+	UWidget* Group = bSprout ? SproutGroup : CrystalGroup;
+	UTextBlock* Label = bSprout ? SproutCount : CrystalCount;
+	UImage* Icon = bSprout ? SproutIcon : CrystalIcon;
+	if (Group && Label && Icon)
+	{
+		if (!Group->IsVisible())
+		{
+			Group->SetVisibility(ESlateVisibility::HitTestInvisible);
+			Arrive(Group, FVector2D(-48, 0));
+		}
+		Label->SetText(FText::AsNumber(Count));
+		if (Drop)
+		{
+			LaunchIcons(*Icon, 1, *Drop);
+		}
+	}
+}
+
+void UFarmHarvestHUD::LaunchIcons(UImage& Destination, int32 Amount, const FVector& Position)
+{
 	for (int32 Index = 0; Index < Amount; ++Index)
 	{
 		UImage* Icon = WidgetTree->ConstructWidget<UImage>();
-		Icon->SetBrush(PotatoIcon->GetBrush());
+		Icon->SetBrush(Destination.GetBrush());
 		Icon->SetVisibility(ESlateVisibility::Hidden);
 		Icon->SetRenderTransformPivot(FVector2D(.5, .5));
 		UCanvasPanelSlot* FlightSlot = FlightLayer->AddChildToCanvas(Icon);
@@ -106,6 +163,7 @@ void UFarmHarvestHUD::PlayHarvest(int32 Amount, int32 Total, const FVector& Posi
 
 		FPotatoFlight& Flight = Flights.AddDefaulted_GetRef();
 		Flight.Icon = Icon;
+		Flight.Destination = &Destination;
 		Flight.Origin = Position + FVector(0, 0, 15);
 		Flight.Drift = FVector(35.0f - Index * 23.0f, (Index - (Amount - 1) * .5f) * 56.0f, 0.0f);
 		Flight.Delay = Index * FlightStagger;
@@ -113,9 +171,9 @@ void UFarmHarvestHUD::PlayHarvest(int32 Amount, int32 Total, const FVector& Posi
 	}
 }
 
-FVector2D UFarmHarvestHUD::GetCounterDestination() const
+FVector2D UFarmHarvestHUD::GetCounterDestination(const UImage& Destination) const
 {
-	const FGeometry& IconGeometry = PotatoIcon->GetCachedGeometry();
+	const FGeometry& IconGeometry = Destination.GetCachedGeometry();
 	return FlightLayer->GetCachedGeometry().AbsoluteToLocal(
 		IconGeometry.LocalToAbsolute(IconGeometry.GetLocalSize() * 0.5));
 }
@@ -126,7 +184,6 @@ void UFarmHarvestHUD::TickFlights(float DeltaTime)
 	{
 		return;
 	}
-	const FVector2D Destination = GetCounterDestination();
 	for (int32 Index = 0; Index < Flights.Num();)
 	{
 		FPotatoFlight& Flight = Flights[Index];
@@ -135,13 +192,13 @@ void UFarmHarvestHUD::TickFlights(float DeltaTime)
 		if (Age >= 0.0f)
 		{
 			UImage* Icon = Flight.Icon.Get();
-			if (!Icon || Age >= EjectionDuration + FlightDuration)
+			if (!Icon || !Flight.Destination.IsValid() || Age >= EjectionDuration + FlightDuration)
 			{
 				FinishFlight(Flight);
 				Flights.RemoveAt(Index, EAllowShrinking::No);
 				continue;
 			}
-			AnimateFlight(Flight, *Icon, Age, Destination);
+			AnimateFlight(Flight, *Icon, Age, GetCounterDestination(*Flight.Destination.Get()));
 		}
 		++Index;
 	}
@@ -152,6 +209,12 @@ void UFarmHarvestHUD::FinishFlight(const FPotatoFlight& Flight)
 	if (UImage* Icon = Flight.Icon.Get())
 	{
 		Icon->RemoveFromParent();
+	}
+	if (Flight.Destination.Get() != PotatoIcon)
+	{
+		Punch(Flight.Destination.Get(), .25f);
+		UFarmSoundManager::Cue(this, TEXT("Drop"), .36f);
+		return;
 	}
 	UpdateCounter(FMath::Min(ReceivedTotal, VisibleCount + 1));
 	PulseTime = CountPulseDuration;
@@ -212,18 +275,57 @@ void UFarmHarvestHUD::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		PulseTime = FMath::Max(0.0f, PulseTime - InDeltaTime);
 		const float Pulse = FMath::Sin(UE_PI * PulseTime / CountPulseDuration);
 		CounterWobblePhase = PulseTime > 0.0f ? CounterWobblePhase + InDeltaTime * UE_TWO_PI * 10.0f : 0.0f;
-		const float Shake = FMath::Sin(CounterWobblePhase) * FMath::Min(1.0f, PulseTime / .16f);
+		// 긴 숫자도 좌우로 최대 10 정도만 늘어나도록 흔들림 폭을 제한한다.
+		const float WidthFactor = FMath::Min(1.f, 79.f / FMath::Max(1.f, float(PotatoCountText->GetDesiredSize().X)));
+		const float Shake = WidthFactor * FMath::Sin(CounterWobblePhase) * FMath::Min(1.0f, PulseTime / .16f);
 		PotatoCountText->SetRenderTransformAngle(8.0f * Shake);
 		PotatoCountText->SetRenderTranslation(FVector2D(2.5f * Shake, 0.0f));
-		PotatoCountText->SetRenderScale(FVector2D(1.0f + .24f * Pulse));
+		PotatoCountText->SetRenderScale(FVector2D(1.0f + .24f * Pulse * WidthFactor, 1.0f + .17f * Pulse));
 		PotatoIcon->SetRenderScale(FVector2D(1.0f + .12f * Pulse));
 	}
 }
 
-int32 UFarmHarvestHUD::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry,
-	const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements,
-	int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+// 지면의 사거리와 예고는 시계, 재료 수, 조작 안내보다 먼저 그린다.
+class SFarmGroundLayer final : public SLeafWidget
 {
+public:
+	SLATE_BEGIN_ARGS(SFarmGroundLayer) {}
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments&, UFarmHarvestHUD* InHUD)
+	{
+		HUD = InHUD;
+		SetVisibility(EVisibility::HitTestInvisible);
+		SetCanTick(false);
+	}
+
+	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D::ZeroVector; }
+	virtual bool ComputeVolatility() const override { return true; }
+	virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&,
+		FSlateWindowElementList& Elements, int32 Layer, const FWidgetStyle&, bool) const override
+	{
+		return HUD.IsValid() ? HUD->PaintGround(Geometry, Elements, Layer) : Layer;
+	}
+
+private:
+	TWeakObjectPtr<UFarmHarvestHUD> HUD;
+};
+
+TSharedRef<SWidget> UFarmHarvestHUD::RebuildWidget()
+{
+	TSharedRef<SWidget> Content = Super::RebuildWidget();
+	if (IsDesignTime())
+	{
+		return Content;
+	}
+	return SNew(SOverlay)
+		+ SOverlay::Slot()[SNew(SFarmGroundLayer, this)]
+		+ SOverlay::Slot()[Content];
+}
+
+int32 UFarmHarvestHUD::PaintGround(const FGeometry& AllottedGeometry, FSlateWindowElementList& OutDrawElements, int32 LayerId) const
+{
+	LayerId = PaintWarnings(AllottedGeometry, OutDrawElements, LayerId);
 	if (const AFarmTurret* Ghost = Placement.Get(); Ghost && Ghost->HasCursor())
 	{
 		// 쿼터뷰 원근을 반영해 지면의 사거리 경계를 직접 투영한다.
@@ -240,6 +342,30 @@ int32 UFarmHarvestHUD::NativePaint(const FPaintArgs& Args, const FGeometry& Allo
 				RingPoints.Add(Point);
 			}
 		}
+		if (Ghost->CanInstall() && !CultivationTargets.IsEmpty())
+		{
+			const float Age = Ghost->GetGameTimeSinceCreation();
+			const float Size = 36.f * FMath::SmoothStep(0.f, .18f, Age);
+			for (const auto& Ref : CultivationTargets)
+			{
+				const UPotatoPlantTarget* Plant = Ref.Get();
+				if (!Plant || !Plant->IsPlantAlive() || !Ghost->GetOffer().Covers(Ghost->GetPreviewPosition(), Plant->GetComponentLocation()))
+				{
+					continue;
+				}
+
+				const FVector Position = Plant->GetComponentLocation();
+				const float Lift = 106.f + 6.f * FMath::Sin(4.f * Age + .006f * Position.X);
+				FVector2D Point;
+				if (Project(Position + FVector(0, 0, Lift), Point))
+				{
+					const FVector2f Offset = FVector2f(Point) - FVector2f(Size * .5f);
+					const FPaintGeometry Paint = AllottedGeometry.ToPaintGeometry(FVector2f(Size), FSlateLayoutTransform(Offset));
+					FSlateDrawElement::MakeBox(OutDrawElements, LayerId, Paint, &CultivationMarker, ESlateDrawEffect::None);
+				}
+			}
+			++LayerId;
+		}
 		if (RingPoints.Num() == Steps + 1)
 		{
 			const FLinearColor Color = Ghost->CanInstall() ? FLinearColor(.9f, 1, .52f) : FLinearColor(1, .035f, .055f);
@@ -247,6 +373,13 @@ int32 UFarmHarvestHUD::NativePaint(const FPaintArgs& Args, const FGeometry& Allo
 				RingPoints, ESlateDrawEffect::None, Color, true, 3.5f);
 		}
 	}
+	return LayerId;
+}
+
+int32 UFarmHarvestHUD::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry,
+	const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements,
+	int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
 	const int32 BaseLayer = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements,
 		LayerId, InWidgetStyle, bParentEnabled);
 	const int32 LastLayer = PaintMonsterAlerts(AllottedGeometry, OutDrawElements, BaseLayer);
@@ -286,6 +419,33 @@ void UFarmHarvestHUD::NativeDestruct()
 
 void UFarmHarvestHUD::ShowPlacement(const AFarmTurret* Preview)
 {
-	PlacementHint->SetVisibility(Preview ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	if (Placement.Get() != Preview || !Preview)
+	{
+		CultivationTargets.Reset();
+		CultivationMarker.SetResourceObject(nullptr);
+		if (Preview && Preview->GetOffer().CultivationIcon)
+		{
+			CultivationMarker.SetResourceObject(Preview->GetOffer().CultivationIcon);
+			if (auto* Raid = GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->GetDirector())
+			{
+				for (const auto& Plot : Raid->GetPlots())
+				{
+					if (Plot.IsValid())
+					{
+						Plot->CollectBeneficiaries(Preview->GetOffer().Cultivation, CultivationTargets);
+					}
+				}
+			}
+		}
+	}
+	if (Preview && !Placement.IsValid())
+	{
+		PlacementHint->SetVisibility(ESlateVisibility::HitTestInvisible);
+		Arrive(PlacementHint, FVector2D(0, 68));
+	}
+	else if (!Preview && PlacementHint->IsVisible())
+	{
+		Depart(PlacementHint);
+	}
 	Placement = Preview;
 }

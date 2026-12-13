@@ -1,35 +1,32 @@
 #pragma once
 
 #include "Item/FarmWeaponDefinition.h"
+#include "Gameplay/FarmCultivation.h"
 #include "FarmTurretDefinition.generated.h"
 
 class UMaterialInterface;
 
-/** 한 번 설치할 때마다 비용을 내는 가판대 상품. */
+/** 배치가 확정될 때마다 재료를 소비하는 포탑 제작법. */
 UCLASS(BlueprintType)
 class UFarmTurretDefinition : public UFarmWeaponDefinition
 {
 	GENERATED_BODY()
 
 public:
+	UPROPERTY(EditDefaultsOnly, Category = "Cultivation")
+	FFarmCultivation Cultivation;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cultivation", meta = (Tooltip = "배치 시 이 포탑의 효과를 새로 받는 포기 위에 표시한다."))
+	TObjectPtr<UTexture2D> CultivationIcon;
+
+	bool Covers(const FVector& Center, const FVector& Position) const
+	{
+		return FVector::DistSquared2D(Center, Position) <= FMath::Square(ProjectileRange);
+	}
+
 	UPROPERTY(EditDefaultsOnly, Category = "Placement")
 	TObjectPtr<UMaterialInterface> PreviewMaterial;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Placement")
 	TObjectPtr<UMaterialInterface> BlockedMaterial;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (Units = "s", ClampMin = "0"))
-	float SlowDuration = 0.0f;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (Units = "cm", ClampMin = "0", Tooltip = "명중 후 다음 적으로 옮겨갈 수 있는 최대 거리"))
-	float ArcRange = 0.f;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Impact")
-	TObjectPtr<UTexture2D> ImpactSheet;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Impact")
-	FIntPoint FrameSize;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Impact")
-	int32 FrameCount = 0;
 };

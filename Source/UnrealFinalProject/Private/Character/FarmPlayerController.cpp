@@ -72,6 +72,7 @@ void AFarmPlayerController::BeginPlay()
 		{
 			FarmHUD->SetInitialCount(PotatoWallet->GetPotatoCount());
 			FarmHUD->AddToPlayerScreen();
+			PotatoWallet->OnIngredientChanged.AddUObject(this, &AFarmPlayerController::DisplayIngredient);
 			PotatoWallet->OnPotatoesHarvested.AddUObject(this, &AFarmPlayerController::DisplayHarvest);
 		}
 	}
@@ -95,7 +96,7 @@ void AFarmPlayerController::StartFarm()
 {
 	if (AFarmRaidDirector* Raid = GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->GetDirector())
 	{
-		Raid->StartRun();
+		Raid->StartRun(*PotatoWallet);
 	}
 	SetViewTargetWithBlend(GetPawn(), .55f, VTBlend_Cubic);
 	SetMenuOpen(false);
@@ -118,7 +119,7 @@ void AFarmPlayerController::SetMenuOpen(bool bOpen)
 	bMenuOpen = bOpen;
 	if (FarmHUD)
 	{
-		FarmHUD->SetVisibility(bOpen ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
+		FarmHUD->ShowPlayHUD(!bOpen);
 	}
 	if (bOpen)
 	{
@@ -184,11 +185,12 @@ void AFarmPlayerController::PlayerTick(float DeltaTime)
 		UFarmSoundManager::Cue(this, TEXT("Step"), .14f);
 		NextStep = Now + .28;
 	}
-	if (Interaction->GetHeldTarget() && Now >= NextDig)
+	if (const auto* Held = Interaction->GetHeldTarget(); Held && Now >= NextDig)
 	{
 		UFarmSoundManager::Cue(this, TEXT("Dig"), .3f);
-		NextDig = Now + .56;
+		NextDig = Now + Held->GetHoldDuration() * .28;
 	}
+	UpdateWeaponPose();
 	if (Preview)
 	{
 		Preview->UpdatePlacement(*this);
@@ -237,6 +239,7 @@ void AFarmPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	}
 	OnPossessedPawnChanged.RemoveDynamic(this, &AFarmPlayerController::HandlePawnChanged);
 	PotatoWallet->OnPotatoesHarvested.RemoveAll(this);
+	PotatoWallet->OnIngredientChanged.RemoveAll(this);
 	if (FarmHUD)
 	{
 		FarmHUD->RemoveFromParent();
@@ -273,12 +276,24 @@ void AFarmPlayerController::StopInteraction()
 	StopHarvestPresentation();
 }
 
+void AFarmPlayerController::DisplayIngredient(EFarmIngredient Ingredient, int32 Total, const FVector* Drop)
+{
+	if (FarmHUD)
+	{
+		FarmHUD->ShowIngredient(Ingredient, Total, Drop);
+	}
+	if (WeaponShop && Drop)
+	{
+		WeaponShop->Refresh();
+	}
+}
+
 void AFarmPlayerController::DisplayHarvest(int32 Amount, int32 Total, const FVector& Position)
 {
 	FarmHUD->PlayHarvest(Amount, Total, Position);
 	if (WeaponShop)
 	{
-		WeaponShop->Refresh(Total, *WeaponInventory);
+		WeaponShop->Refresh();
 	}
 }
 
@@ -319,7 +334,7 @@ bool AFarmPlayerController::OpenFarmMenu(UFarmInteractableComponent& Shop)
 	{
 		WeaponShop->ShowUpgrades(*Tower);
 	}
-	WeaponShop->Refresh(PotatoWallet->GetPotatoCount(), *WeaponInventory);
+	WeaponShop->Refresh();
 	WeaponShop->AddToPlayerScreen(30);
 
 	bShowMouseCursor = true;
@@ -339,7 +354,7 @@ void AFarmPlayerController::CloseWeaponShop()
 	}
 
 	UFarmSoundManager::Cue(this, TEXT("Close"), .25f);
-	WeaponShop->RemoveFromParent();
+	WeaponShop->Dismiss();
 	WeaponShop = nullptr;
 	ActiveShop.Reset();
 	SetIgnoreMoveInput(false);
@@ -359,12 +374,13 @@ void AFarmPlayerController::BuyUpgrade(EFarmUpgrade Stat)
 {
 	const auto* Target = ActiveShop.Get();
 	auto* Tower = Target ? Cast<AFarmTurret>(Target->GetOwner()) : nullptr;
-	if (!WeaponShop || !Tower || !GetPawn() || !Interaction->CanInteract(*GetPawn(), *Target))
+	const bool bVendor = Cast<UFarmWeaponShopTarget>(Target) != nullptr;
+	if (!WeaponShop || (!Tower && !bVendor) || !GetPawn() || !Interaction->CanInteract(*GetPawn(), *Target))
 	{
 		return;
 	}
 	const int32 Before = PotatoWallet->GetPotatoCount();
-	if (Tower->Upgrade(Stat, *PotatoWallet))
+	if (bVendor ? WeaponInventory->Upgrade(Stat, *PotatoWallet) : Tower->Upgrade(Stat, *PotatoWallet))
 	{
 		UFarmSoundManager::Cue(this, TEXT("Upgrade"));
 		const int32 Remaining = PotatoWallet->GetPotatoCount();
@@ -372,7 +388,7 @@ void AFarmPlayerController::BuyUpgrade(EFarmUpgrade Stat)
 		{
 			FarmHUD->ShowPotatoSpend(Before - Remaining, Remaining);
 		}
-		WeaponShop->Refresh(Remaining, *WeaponInventory);
+		WeaponShop->Refresh();
 	}
 }
 
@@ -402,7 +418,7 @@ void AFarmPlayerController::PurchaseOrEquipWeapon(UFarmWeaponDefinition& Weapon)
 	{
 		FarmHUD->ShowPotatoSpend(BeforePurchase - Remaining, Remaining);
 	}
-	WeaponShop->Refresh(Remaining, *WeaponInventory);
+	WeaponShop->Refresh();
 	UpdateHeldWeapon();
 }
 
@@ -424,10 +440,12 @@ void AFarmPlayerController::EndAttack()
 void AFarmPlayerController::AttackWithWeapon()
 {
 	APawn* ControlledPawn = GetPawn();
-	const UFarmWeaponDefinition* Weapon = WeaponInventory->GetEquippedWeapon();
-	if (ControlledPawn && Weapon && !WeaponShop && !Interaction->GetHeldTarget())
+	const UFarmWeaponDefinition* Weapon = WeaponInventory->EquippedStats();
+	if (ControlledPawn && Weapon && !WeaponShop && !Interaction->GetHeldTarget()
+		&& WeaponAttack->TryFire(*ControlledPawn, *Weapon, UFarmWeaponAttackComponent::GetCursorAim(*this, *ControlledPawn)))
 	{
-		WeaponAttack->TryFire(*ControlledPawn, *Weapon, UFarmWeaponAttackComponent::GetCursorAim(*this, *ControlledPawn));
+		LastShotTime = GetWorld()->GetTimeSeconds();
+		UpdateWeaponPose();
 	}
 }
 
@@ -452,7 +470,40 @@ void AFarmPlayerController::UpdateHeldWeapon()
 		Attachments->DetachMesh(WeaponSlot);
 		return;
 	}
+	LastShotTime = -1.;
+	if (Weapon->bAlignToFacing)
+	{
+		Attachments->GetAttachedMesh(WeaponSlot)->SetAbsolute(false, true, true);
+		UpdateWeaponPose();
+	}
 	Attachments->SetSlotVisible(WeaponSlot, !Attachments->GetAttachedMesh(HoeSlot));
+}
+
+void AFarmPlayerController::UpdateWeaponPose()
+{
+	const UFarmWeaponDefinition* Weapon = WeaponInventory->GetEquippedWeapon();
+	const APawn* Farmer = GetPawn();
+	if (!Weapon || !Weapon->bAlignToFacing || !Farmer)
+	{
+		return;
+	}
+	UStaticMeshComponent* Part = Attachments->GetAttachedMesh(WeaponSlot);
+	if (!Part || !Part->IsVisible())
+	{
+		return;
+	}
+
+	FRotator Pose = Weapon->GripRotation;
+	const double Phase = (GetWorld()->GetTimeSeconds() - LastShotTime) / .18;
+	if (Phase >= 0. && Phase < 1.)
+	{
+		Pose.Pitch += 10. * FMath::Sin(UE_PI * FMath::Sqrt(Phase));
+	}
+	const FQuat Rotation = Farmer->GetActorQuat() * Pose.Quaternion();
+	if (!Part->GetComponentQuat().Equals(Rotation))
+	{
+		Part->SetWorldRotation(Rotation);
+	}
 }
 
 void AFarmPlayerController::UpdateHarvestPresentation()
@@ -479,11 +530,12 @@ void AFarmPlayerController::UpdateHarvestPresentation()
 		}
 
 		Hoe = Attachments->AttachMesh(HoeSlot, Mesh, RightHand, HarvestHoeMesh,
-			FTransform(FQuat::Identity, FVector::ZeroVector, FVector(.62)));
+			FTransform(FQuat::Identity, FVector(0, 0, .075), FVector(.62)));
 		if (!Hoe)
 		{
 			return;
 		}
+		Hoe->SetAbsolute(false, true, true);
 		const float PlayRate = HarvestMontage->GetPlayLength() / Target->GetHoldDuration();
 		if (Anim->Montage_Play(HarvestMontage, PlayRate) <= 0.0f)
 		{

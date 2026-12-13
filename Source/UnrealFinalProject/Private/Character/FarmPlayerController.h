@@ -13,6 +13,7 @@ class UFarmWeaponDefinition;
 class UFarmWeaponInventoryComponent;
 class UFarmWeaponShop;
 class UFarmInteractableComponent;
+enum class EFarmIngredient : uint8;
 enum class EFarmUpgrade : uint8;
 class UAnimMontage;
 class USkeletalMeshComponent;
@@ -66,6 +67,7 @@ private:
 	bool bFallbackStarted = false;
 	double NextStep = 0;
 	double NextDig = 0;
+	double LastShotTime = -1.;
 	void StopInteraction();
 	void BeginAttack();
 	void EndAttack();
@@ -79,10 +81,12 @@ private:
 
 	bool bAttackHeld = false;
 
+	void DisplayIngredient(EFarmIngredient Ingredient, int32 Total, const FVector* Drop);
 	void DisplayHarvest(int32 Amount, int32 Total, const FVector& Position);
 	void UpdateHarvestPresentation();
 	void StopHarvestPresentation();
 	void UpdateHeldWeapon();
+	void UpdateWeaponPose();
 
 	UFUNCTION()
 	void HandlePawnChanged(APawn* PreviousPawn, APawn* NewPawn);

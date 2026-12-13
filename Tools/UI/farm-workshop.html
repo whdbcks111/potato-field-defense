@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8">
+<title>감자 제작소와 웨이브 보상</title>
+<style>
+@font-face{font-family:Farm;src:url(Fonts/SchoolRoundedSmile-Bold.ttf)}
+body{background:#b4ce8c;color:#344630;font:20px Farm;margin:24px}
+main{max-width:1160px;margin:auto}section{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+canvas{object-fit:contain;max-width:300px;max-height:90px}a{display:none}h2{font-size:23px}
+#routeDemo{width:1000px;border:3px solid #b98c53;margin:12px auto;background:#fff6d7;border-radius:26px;text-align:center;padding-bottom:28px}
+#route{position:relative;width:820px;height:240px;margin:0 auto;color:#486322;font-size:33px}
+#route strong,#route span,#route img{position:absolute;z-index:1;text-align:center}
+#route strong{top:28px;left:-85px;width:210px}
+#route span{top:180px;width:80px;color:#664121;font-size:27px}
+#route img{left:-41px;top:75px;width:122px;height:122px;object-fit:contain;transform-origin:50% 72%}
+button{background:#c8e792;border-radius:19px;padding:8px 24px;font:22px Farm;color:#354527;border:2px solid #63853e;cursor:pointer}
+button:hover{transform:translateY(-3px) scale(1.04)}button:active{transform:translateY(3px) scale(.93)}
+input{accent-color:#7aad32;width:400px;margin-right:25px}
+#amounts{padding:12px;margin:16px auto 30px;gap:18px}
+#amounts span{display:inline-flex;align-items:center;justify-content:center;gap:13px;background:#fff3bd;padding:6px 23px 10px 13px;box-shadow:0 4px #93723e;border:3px solid #93723e;border-radius:16px;font:40px Farm}
+#amounts b{min-width:54px;text-align:center;font-weight:400}
+#amounts i{width:51px;height:51px;background:url('Art/Gifts3.png') no-repeat 0% 100%/300% 300%}
+</style>
+<main><h2>감자 제작소와 보상 창의 9-slice 원본</h2><section id="frames"></section>
+<p>버튼을 둥글게 만드는 모서리와 그림자를 남기고 곧은 구간만 늘린다. 원본 한 픽셀은 Slate 한 단위에 맞춘다.</p><h2>결과 화면의 도달 웨이브</h2>
+<div id="routeDemo">
+  <section id="route"><img src="Art/StrawHat.png" alt="농부의 밀짚모자"><strong></strong></section>
+  <input type="range" min="0" max="30" value="21" aria-label="도달 웨이브">
+  <button>다시 보기</button>
+</div>
+<h2>감자 수가 변할 때의 너비</h2>
+<section id="amounts"></section></main>
+<script>
+let c
+function tile(key,draw,group='frames',w=112,h=112,scale=1){
+  const canvas=document.createElement('canvas')
+  canvas.width=w*scale;canvas.height=h*scale
+  canvas.style.width=w+'px';canvas.style.height=h+'px'
+  c=canvas.getContext('2d');c.scale(scale,scale)
+  c.lineCap=c.lineJoin='round'
+  draw()
+  const a=document.createElement('a');a.id='T_'+key;a.href=canvas.toDataURL()
+  document.getElementById(group).append(canvas,a)
+}
+function box(x,y,w,h,r,fill,border,line=3){
+  const p=new Path2D()
+  p.roundRect(x,y,w,h,r)
+  if(fill){c.fillStyle=fill;c.fill(p)}
+  if(border){c.strokeStyle=border;c.lineWidth=line;c.stroke(p)}
+}
+function wash(y,h,...colors){
+  const g=c.createLinearGradient(0,y,0,y+h)
+  colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color))
+  return g
+}
+function panel(name,w,h,fill,outline,rad,shadow,high){
+  tile(name,()=>{
+    box(4,8,w-8,h-10,rad,shadow,null)
+    box(4,3,w-8,h-12,rad,wash(0,h,...fill),outline,3.6)
+    box(9,8,w-18,h-22,rad-5,null,high,3)
+  },'frames',w,h)
+}
+panel('Workshop',200,164,['#fffdf3','#fff0ca','#fae7b7'],'#9b713d',36,'#77562c','#fffef6')
+panel('Recipe',135,106,['#fffdf1','#fff5dc'],'#c5a568',22,'#d6bb87','#fffef6')
+panel('Make',112,66,['#d5ef80','#a6d853','#9ec849'],'#607d2c',18,'#5a742a','#e7f99a')
+panel('Tab',120,68,['#fffdf6','#fff5d4','#ffecba'],'#ae8750',17,'#9b733a','#fffef5')
+panel('Cost',102,60,['#fff8d0','#ffe399'],'#93723e',16,'#93723e','#fffbea')
+panel('Present',190,166,['#fffdf3','#fff6d8','#ffecac'],'#b0833c',35,'#946524','#fff')
+panel('WarmButton',120,74,['#fff592','#ffd14b','#ffb736'],'#b7721f',20,'#a96226','#fffbca')
+panel('LeafButton',99,60,['#effac2','#c8e792','#b4dc6e'],'#799446',15,'#63853e','#f9ffe1')
+panel('HudTip',94,57,['#f1f6dd','#d8e9be'],'#769050',15,'#63853e','#ffffef')
+panel('SmallPaper',128,98,['#fffdf2','#fff4cf','#ffefba'],'#b98c53',21,'#986e36','#fff')
+tile('SignPaper',()=>{
+  box(1,4,80,34,11,'#a77b43')
+  box(1,1,80,34,11,'#fff1bc','#88612e',2)
+  box(4,4,74,27,9,null,'#fffbe6',2)
+},'frames',82,40)
+// 실제 크기 그대로 쓴다. 진행한 구간은 UMG 마스크로 드러낸다.
+for (const filled of [false,true]) {
+  tile(filled?'RouteGreen':'RouteTrack',()=>{
+    const line = new Path2D()
+    for(let i=0;i<=780;i++){
+      const y=23+3.8*Math.sin(i/780*Math.PI*30)
+      i?line.lineTo(i,y):line.moveTo(i,y)
+    }
+    c.lineWidth=25
+    c.strokeStyle=filled?'#638a28':'#c3985c'
+    c.stroke(line)
+    c.lineWidth=20
+    c.strokeStyle=filled?wash(11,24,'#ccf35a','#a5d136','#80b633'):wash(11,24,'#d5ae77','#ecd4a3')
+    c.stroke(line)
+    c.translate(0,-6)
+    c.lineWidth=3
+    c.strokeStyle=filled?'#dff886':'#fce7c1'
+    c.stroke(line)
+  },'route',780,46)
+}
+tile('RouteMarks',()=>{
+  for(let i=0;i<=30;i++){
+    if(i%10===0){
+      box(17+26*i,25,6,35,3,'#9a612f')
+      box(5+26*i,8,30,30,15,wash(9,26,'#ffeda6','#edac40','#ac6119'),'#834921',3)
+      box(11+26*i,12,14,6,3,'#fff3c3')
+    }else{
+      box(16+26*i,49,8,8,4,'#c99d5f')
+    }
+  }
+},'route',820,64)
+const routes=document.querySelectorAll('#route canvas')
+routes.forEach((r,i)=>Object.assign(r.style,{position:'absolute',top:'14px',left:i===2?'0px':'20px',maxWidth:'none'}))
+const indicator=document.querySelector('#route img')
+const title=document.querySelector('#route strong')
+const seek=document.querySelector('#routeDemo input')
+for(let i=0;i<=3;i++){
+  const mark=document.createElement('span')
+  mark.textContent=i*10
+  mark.style.left=(i*260-20)+'px'
+  document.querySelector('#route').append(mark)
+}
+let request
+function replay(){
+  cancelAnimationFrame(request)
+  const begin=performance.now()+360
+  const end=Number(seek.value)/30
+  const ms=490+1170*Math.sqrt(end)
+  function step(now){
+    const t=Math.max(0,Math.min(1,(now-begin)/ms))
+    const pct=end*t*t*(3-2*t)
+    const stop=Math.max(0,Math.min(1,(now-begin-ms)/310))
+    const hop=Math.abs(Math.sin(pct*Math.PI*15))*Math.sin(t*Math.PI)
+    const bounce=Math.sin(Math.PI*stop)*(1-stop)
+    const x=pct*780
+    const r=Math.sin(pct*Math.PI*30)*Math.sin(t*Math.PI)*6.5+9*bounce
+    routes[1].style.clipPath='inset(0 '+(100-100*pct)+'% 0 0)'
+    title.textContent=(t===1?seek.value:Math.floor(30*pct))+' 웨이브'
+    title.style.transform='translate('+Math.min(761,Math.max(19,x))+'px,'+(-bounce*7)+'px)'
+    indicator.style.transform='translate('+x+'px,'+(-13*hop-24*bounce)+'px) rotate('+r+'deg) scale('+(1+bounce*.22)+','+(1+hop*.08+bounce*.18)+')'
+    if(stop<1)request=requestAnimationFrame(step)
+  }
+  step(performance.now())
+}
+routes.forEach(r=>r.style.top='115px')
+seek.addEventListener('change',replay)
+document.querySelector('#routeDemo button').onclick=replay
+replay()
+for(let value of ['9','99','100','578','999','1,000']){
+  const tag=document.createElement('span')
+  const potato=document.createElement('i')
+  const b=document.createElement('b')
+  b.textContent=value
+  tag.append(potato,b)
+  document.querySelector('#amounts').append(tag)
+}
+</script></html>

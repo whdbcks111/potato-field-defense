@@ -1,10 +1,12 @@
 #pragma once
 
-#include "Blueprint/UserWidget.h"
+#include "UI/FarmMotionWidget.h"
 #include "GameFramework/SaveGame.h"
 #include "FarmRunScreen.generated.h"
 
 class UPotatoWalletComponent;
+class UImage;
+class UProgressBar;
 class UButton;
 class UTextBlock;
 class ACameraActor;
@@ -21,6 +23,9 @@ public:
 	int32 BestWave = 0;
 
 	UPROPERTY()
+	bool bCleared = false;
+
+	UPROPERTY()
 	bool bTrained = false;
 
 	UPROPERTY()
@@ -31,7 +36,7 @@ public:
 };
 
 UCLASS(Abstract)
-class UFarmRunScreen : public UUserWidget
+class UFarmRunScreen : public UFarmMotionWidget
 {
 	GENERATED_BODY()
 
@@ -45,7 +50,18 @@ protected:
 	virtual void NativeDestruct() override;
 
 private:
-	enum class EPage : uint8 { Title, Playing, Paused, Lost };
+	enum class EPage : uint8 { Title, Playing, Paused, Lost, Gifts, Victory };
+	enum class EAction : uint8 { None, Begin, Resume, Retry, Home, Quit, Help, Return };
+	EAction Pending = EAction::None;
+	void Navigate(EAction Action);
+	void ContinueNavigation();
+	void StartRoute(bool bAnimate);
+	void UpdateRoute(float Delta);
+	int32 RouteLimit = 1;
+	int32 RouteStep = -1;
+	float RouteTime = 0.f;
+	bool bRunningRoute = false;
+	bool bShowingTools = false;
 	EPage Page = EPage::Title;
 	void ShowPage(EPage NewPage);
 	void UpdateLesson();
@@ -54,6 +70,9 @@ private:
 	void CompleteLesson();
 	void UpdateTitle(float Delta);
 	void CheckField();
+	void Choose(int32 Index);
+	void ShowGifts();
+	void ShowCollection();
 	TWeakObjectPtr<AFarmPlayerController> Player;
 	TWeakObjectPtr<AFarmRaidDirector> Director;
 	TWeakObjectPtr<ACameraActor> Camera;
@@ -67,6 +86,97 @@ private:
 	bool bHelp = false;
 	bool bReady = false;
 	bool bLeaving = false;
+
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> FarmLogo;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> LessonCard;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> GiftTable;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UProgressBar> RouteProgress;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> RouteHat;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> RouteValue;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> RouteFirst;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> RouteSecond;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> RouteLast;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> GiftsPane;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> GiftsHeading;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> Collected;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> VictorySeal;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> EndlessButton;
+
+	UFUNCTION()
+	void OnEndless();
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> GiftLeftButton;
+
+	UFUNCTION()
+	void OnGiftLeft();
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> GiftIconLeft;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> GiftNameLeft;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> GiftBodyLeft;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> GiftMiddleButton;
+
+	UFUNCTION()
+	void OnGiftMiddle();
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> GiftIconMiddle;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> GiftNameMiddle;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> GiftBodyMiddle;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> GiftRightButton;
+
+	UFUNCTION()
+	void OnGiftRight();
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> GiftIconRight;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> GiftNameRight;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> GiftBodyRight;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UFarmRecord> Progress;

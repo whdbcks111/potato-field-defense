@@ -3,6 +3,7 @@
 #include "Character/FarmMonster.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
+#include "Gameplay/FarmPerks.h"
 #include "GameFramework/PlayerController.h"
 #include "Item/FarmWeaponDefinition.h"
 #include "Projectile/FarmPotatoProjectile.h"
@@ -51,18 +52,23 @@ bool UFarmWeaponAttackComponent::TryFire(APawn& Pawn, const UFarmWeaponDefinitio
 	Spawn.Instigator = &Pawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	bool bFired = false;
+	const UFarmPerks* Perks = GetWorld()->GetSubsystem<UFarmPerks>();
+	const bool bCombo = Weapon.Technique == EFarmTechnique::Combo && (AttackNumber + 1) % 5 == 0;
+	const bool bEcho = Perks->IsEcho(false, AttackNumber + 1);
+	const float Power = (bCombo ? 3.f : 1.f) * (bEcho ? 2.f : 1.f);
 	for (int32 Index = 0; Index < Weapon.Volley; ++Index)
 	{
 		const FVector Aim = Direction.RotateAngleAxis((Index - .5f * (Weapon.Volley - 1)) * 13.f, FVector::UpVector);
 		if (auto* Shot = GetWorld()->SpawnActor<AFarmPotatoProjectile>(Start, Aim.Rotation(), Spawn))
 		{
-			Shot->Launch(Weapon, Aim);
+			Shot->Launch(Weapon, Aim, Power, Index == 0);
 			bFired = true;
 		}
 	}
 	if (bFired)
 	{
-		NextAllowedAttack = Now + Weapon.AttackInterval;
+		++AttackNumber;
+		NextAllowedAttack = Now + Weapon.AttackInterval * Perks->Delay(false);
 	}
 	return bFired;
 }

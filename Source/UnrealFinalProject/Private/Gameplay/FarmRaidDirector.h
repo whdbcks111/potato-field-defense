@@ -2,10 +2,12 @@
 
 #include "GameFramework/Actor.h"
 #include "TimerManager.h"
+#include "Gameplay/FarmSeason.h"
 #include "FarmRaidDirector.generated.h"
 
 class AFarmMonster;
 class UPotatoHarvestComponent;
+class UPotatoWalletComponent;
 
 UCLASS()
 class AFarmRaidDirector : public AActor
@@ -15,12 +17,26 @@ class AFarmRaidDirector : public AActor
 public:
 	AFarmRaidDirector();
 
-	void StartRun();
+	void StartRun(UPotatoWalletComponent& InWallet);
+	void Reward(int32 Amount, FVector Position);
+	int32 Savings() const;
+	void RollDrop(bool bBoss, bool bElite, const FVector& Position);
+	bool IsFinalBattle() const { return bFinalBattle; }
+	bool IsVictory() const { return bVictory; }
+	bool IsEndless() const { return bEndless; }
+	bool IsChoosing() const { return bChoosing; }
+	bool TakeGift(int32 Index);
+	bool ContinueEndless();
+	const UFarmSeason* GetSeason() const { return Season; }
+	const FFarmWave* WaveInfo(int32 Number) const;
+	FText GetBossTitle() const;
+	void StrikeArea(FVector Center, float Radius);
 	int32 GetPlantCount() const;
+	const TArray<TWeakObjectPtr<UPotatoHarvestComponent>>& GetPlots() const { return Plots; }
 	bool HasStarted() const { return bStarted; }
 	float GetFenceYaw() const { return FenceYaw; }
 	FVector2D GetFenceHalfSize() const { return FenceHalfSize; }
-	bool IsBossWave() const { return !bPreparing && BossClass && WaveNumber > 0 && WaveNumber % 10 == 0; }
+	bool IsBossWave() const { return !bPreparing && (BossClass || (WaveInfo(WaveNumber) && WaveInfo(WaveNumber)->Boss)) && WaveNumber > 0 && WaveNumber % 10 == 0; }
 	bool IsPreparing() const { return bPreparing; }
 	int32 GetWaveNumber() const { return WaveNumber; }
 	int32 GetRemainingAfterTimeout() const { return RemainingAfterTimeout; }
@@ -38,10 +54,23 @@ private:
 	UPROPERTY(EditInstanceOnly, Category = "Placement", meta = (Units = "cm", ToolTip = "맵 중심에서 울타리까지의 거리"))
 	FVector2D FenceHalfSize = FVector2D(2600.0, 2060.0);
 
+	UPROPERTY(EditAnywhere, Category = "Raid")
+	TObjectPtr<UFarmSeason> Season;
+
+	TWeakObjectPtr<UPotatoWalletComponent> Wallet;
+	FRandomStream Drops;
+	bool bVictory = false;
+	bool bEndless = false;
+	bool bChoosing = false;
 	void BeginPreparation();
 	void BeginWave();
 	void SpawnMonster();
 	void CheckWaveClear();
+	void CheckFinalBoss();
+	bool bFinalBattle = false;
+	bool bAwaitingFinalBoss = false;
+	TWeakObjectPtr<AFarmMonster> King;
+	FTimerHandle FinalTimer;
 
 	UPROPERTY(EditAnywhere, Category = "Raid", meta = (DisplayName = "Default Monster", Tooltip = "등장 순서가 비어 있을 때 소환하는 기본 몬스터"))
 	TSubclassOf<AFarmMonster> ZombieClass;

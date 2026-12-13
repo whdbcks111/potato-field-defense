@@ -9,6 +9,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Gameplay/FarmMonsterRegistry.h"
+#include "Gameplay/FarmPerks.h"
 #include "Gameplay/FarmWeaponShopTarget.h"
 #include "Gameplay/PotatoHarvestComponent.h"
 #include "Item/FarmTurretDefinition.h"
@@ -150,85 +151,134 @@ void AFarmTurret::Install()
 	Model->SetCastShadow(true);
 	Model->SetWorldRotation(FRotator(0, 180, 0));
 	Footprint->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->AddTower(*this);
 	FindEnemy();
+}
+
+float AFarmTurret::DelayScale(const UFarmMonsterRegistry& Registry) const
+{
+	float Scale = GetWorld()->GetSubsystem<UFarmPerks>()->Delay(true);
+	for (const auto& Weak : Registry.GetTowers())
+	{
+		const auto* Other = Weak.Get();
+		if (Other && Other != this && Other->Definition->Technique == EFarmTechnique::Rally &&
+			Other->Definition->Covers(Other->GetActorLocation(), GetActorLocation()))
+		{
+			Scale *= .74f;
+			break;
+		}
+	}
+	for (const auto& Weak : Registry.GetMonsters())
+	{
+		const auto* Enemy = Weak.Get();
+		if (Enemy && Enemy->JamsTowers() && FVector::DistSquared2D(GetActorLocation(), Enemy->GetActorLocation()) < FMath::Square(480.f))
+		{
+			return Scale * 1.45f;
+		}
+	}
+	return Scale;
 }
 
 void AFarmTurret::FindEnemy()
 {
+	const auto* Registry = GetWorld()->GetSubsystem<UFarmMonsterRegistry>();
+	const bool bHunter = Definition->Technique == EFarmTechnique::Hunter;
 	AFarmMonster* Target = nullptr;
-	double Best = FMath::Square(Definition->ProjectileRange);
-	for (const auto& Entry : GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->GetMonsters())
+	double Best = TNumericLimits<double>::Max();
+	for (const auto& Entry : Registry->GetMonsters())
 	{
 		if (AFarmMonster* Enemy = Entry.Get(); Enemy && Enemy->GetHealth() > 0)
 		{
 			const double Distance = FVector::DistSquared2D(GetActorLocation(), Enemy->GetActorLocation());
-			if (Distance < Best)
+			const double Score = bHunter ? -Enemy->GetMaxHealth() : Distance;
+			if (Distance <= FMath::Square(Definition->ProjectileRange) && Score < Best)
 			{
 				Target = Enemy;
-				Best = Distance;
+				Best = Score;
 			}
 		}
 	}
+	float Delay = .15f;
 	if (Target)
 	{
-		const FVector Start = GetActorLocation() + FVector(0, 0, 96);
-		const FVector Direction = (Target->GetActorLocation() - Start).GetSafeNormal();
-		Model->SetWorldRotation(Direction.GetSafeNormal2D().Rotation());
-		FActorSpawnParameters Params;
-		Params.Owner = this;
-		Params.Instigator = GetInstigator();
-		if (auto* Seed = GetWorld()->SpawnActor<AFarmPotatoProjectile>(Start, Direction.Rotation(), Params))
+		const float Power = GetWorld()->GetSubsystem<UFarmPerks>()->IsEcho(true, ++AttackNumber) ? 2.f : 1.f;
+		Delay = Definition->AttackInterval * DelayScale(*Registry);
+		FireAt(*Target, Power, true);
+		if (Definition->Technique == EFarmTechnique::Fan)
 		{
-			Seed->Launch(*Definition, Direction);
+			int32 Count = 1;
+			for (const auto& Entry : Registry->GetMonsters())
+			{
+				AFarmMonster* Other = Entry.Get();
+				if (Other && Other != Target && Other->GetHealth() > 0.f &&
+					FVector::DistSquared2D(GetActorLocation(), Other->GetActorLocation()) <= FMath::Square(Definition->ProjectileRange))
+				{
+					FireAt(*Other, Power, false);
+					if (++Count >= Definition->Volley)
+					{
+						break;
+					}
+				}
+			}
+		}
+		else if (Definition->Technique == EFarmTechnique::Income)
+		{
+			if (auto* Raid = Registry->GetDirector(); Raid && IncomeWave != Raid->GetWaveNumber())
+			{
+				IncomeWave = Raid->GetWaveNumber();
+				Raid->Reward(2, GetActorLocation() + FVector(0, 0, 170));
+			}
 		}
 	}
-	GetWorldTimerManager().SetTimer(AttackTimer, this, &AFarmTurret::FindEnemy, Target ? Definition->AttackInterval : 0.15f);
+	GetWorldTimerManager().SetTimer(AttackTimer, this, &AFarmTurret::FindEnemy, Delay);
+}
+
+void AFarmTurret::FireAt(AFarmMonster& Target, float Power, bool bPrimary)
+{
+	const FVector Start = GetActorLocation() + FVector(0, 0, 96);
+	const FVector Direction = (Target.GetActorLocation() - Start).GetSafeNormal();
+	if (bPrimary)
+	{
+		Model->SetWorldRotation(Direction.GetSafeNormal2D().Rotation());
+	}
+	FActorSpawnParameters Params;
+	Params.Owner = this;
+	Params.Instigator = GetInstigator();
+	if (auto* Seed = GetWorld()->SpawnActor<AFarmPotatoProjectile>(Start, Direction.Rotation(), Params))
+	{
+		Seed->Launch(*Definition, Direction, Power, bPrimary, &Target);
+	}
 }
 
 void AFarmTurret::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	GetWorldTimerManager().ClearTimer(AttackTimer);
+	if (BaseOffer)
+	{
+		if (auto* Registry = GetWorld()->GetSubsystem<UFarmMonsterRegistry>())
+		{
+			Registry->RemoveTower(*this);
+		}
+	}
 	Super::EndPlay(EndPlayReason);
 }
 
 FFarmUpgradeQuote AFarmTurret::Quote(EFarmUpgrade Stat) const
 {
-	if (!BaseOffer || Stat >= EFarmUpgrade::Count)
-	{
-		return {};
-	}
-	const int32 Level = Levels[static_cast<int32>(Stat)];
-	const int32 Cost = Level < 3 ? 4 + Level * 3 : 0;
-	switch (Stat)
-	{
-	case EFarmUpgrade::Power:
-		return {Definition->Damage, BaseOffer->Damage + .5f * (Level + 1), Cost};
-	case EFarmUpgrade::Speed:
-		return {Definition->AttackInterval, BaseOffer->AttackInterval * (1.f - .1f * (Level + 1)), Cost};
-	default:
-		return {Definition->ProjectileRange, BaseOffer->ProjectileRange + 100.f * (Level + 1), Cost};
-	}
+	const bool bDiscount = GetWorld()->GetSubsystem<UFarmPerks>()->Has(EFarmPerk::Thrift);
+	return BaseOffer ? Levels.Quote(Stat, *BaseOffer, *Definition, bDiscount) : FFarmUpgradeQuote{};
 }
 
 bool AFarmTurret::Upgrade(EFarmUpgrade Stat, UPotatoWalletComponent& Wallet)
 {
-	const FFarmUpgradeQuote Offer = Quote(Stat);
-	if (Offer.Cost <= 0 || !Wallet.TrySpend(Offer.Cost))
+	const bool bDiscount = GetWorld()->GetSubsystem<UFarmPerks>()->Has(EFarmPerk::Thrift);
+	if (!BaseOffer || !Levels.Buy(Stat, *BaseOffer, *Definition, Wallet, bDiscount))
 	{
 		return false;
 	}
-	++Levels[static_cast<int32>(Stat)];
-	switch (Stat)
+	if (Stat == EFarmUpgrade::Range)
 	{
-	case EFarmUpgrade::Power:
-		Definition->Damage = Offer.Next;
-		break;
-	case EFarmUpgrade::Speed:
-		Definition->AttackInterval = Offer.Next;
-		break;
-	default:
-		Definition->ProjectileRange = Offer.Next;
-		break;
+		GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->RefreshCultivation(*this);
 	}
 	return true;
 }

@@ -1,29 +1,34 @@
 #pragma once
 
-#include "Blueprint/UserWidget.h"
+#include "UI/FarmMotionWidget.h"
 #include "Styling/SlateBrush.h"
 #include "FarmHarvestHUD.generated.h"
 
+enum class EFarmIngredient : uint8;
 class UCanvasPanel;
 class AFarmTurret;
+class UPotatoPlantTarget;
 class UImage;
 class UTextBlock;
 class UFarmInteractableComponent;
 class USizeBox;
 
 UCLASS(Abstract)
-class UFarmHarvestHUD : public UUserWidget
+class UFarmHarvestHUD : public UFarmMotionWidget
 {
 	GENERATED_BODY()
 
 public:
+	void ShowPlayHUD(bool bShow);
 	void ShowPlacement(const AFarmTurret* Preview);
 	void SetInitialCount(int32 Count);
 	void ShowInteraction(const UFarmInteractableComponent* Target, float Progress);
+	void ShowIngredient(EFarmIngredient Ingredient, int32 Count, const FVector* Drop);
 	void PlayHarvest(int32 Amount, int32 Total, const FVector& Position);
 	void ShowPotatoSpend(int32 Amount, int32 Total);
 
 protected:
+	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry,
 		const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId,
@@ -33,6 +38,7 @@ protected:
 private:
 	struct FPotatoFlight
 	{
+		TWeakObjectPtr<UImage> Destination;
 		TWeakObjectPtr<UImage> Icon;
 		FVector Origin;
 		FVector Drift;
@@ -43,6 +49,9 @@ private:
 		bool bStartedFlight = false;
 	};
 
+	friend class SFarmGroundLayer;
+	int32 PaintGround(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer) const;
+	int32 PaintWarnings(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer) const;
 	int32 PaintMonsterAlerts(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer) const;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Monster Alerts")
@@ -55,6 +64,10 @@ private:
 	float AlertSize = 80.0f;
 
 	TWeakObjectPtr<const AFarmTurret> Placement;
+	TArray<TWeakObjectPtr<UPotatoPlantTarget>> CultivationTargets;
+	UPROPERTY(Transient)
+	FSlateBrush CultivationMarker;
+	float DisplayedDuration = 0.f;
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UWidget> PlacementHint;
@@ -64,7 +77,26 @@ private:
 	void TickFlights(float DeltaTime);
 	void FinishFlight(const FPotatoFlight& Flight);
 	void AnimateFlight(FPotatoFlight& Flight, UImage& Icon, float Age, const FVector2D& Destination);
-	FVector2D GetCounterDestination() const;
+	FVector2D GetCounterDestination(const UImage& Destination) const;
+	void LaunchIcons(UImage& Destination, int32 Amount, const FVector& Position);
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> SproutGroup;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> CrystalGroup;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> SproutIcon;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> CrystalIcon;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> SproutCount;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> CrystalCount;
 	bool Project(const FVector& WorldPosition, FVector2D& OutPosition) const;
 
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -85,6 +117,8 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "Waves", meta = (Units = "s", ClampMin = "0.5", ToolTip = "단계가 시작될 때 중앙 제목을 보여 주는 시간"))
 	float BannerDuration = 1.7f;
 
+	bool bFinalAnnouncement = false;
+	double AnnouncementStart = 0.;
 	double DisplayedPhaseStart = -1.0;
 	int32 DisplayedSeconds = -1;
 	int32 DisplayedRemaining = 0;

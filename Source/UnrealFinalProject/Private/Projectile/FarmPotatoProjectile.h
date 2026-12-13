@@ -5,7 +5,7 @@
 
 enum class EFarmImpactKind : uint8;
 class UFarmWeaponDefinition;
-class UFarmTurretDefinition;
+class AFarmMonster;
 class UFarmCombatEffects;
 class UProjectileMovementComponent;
 class USphereComponent;
@@ -18,7 +18,7 @@ class AFarmPotatoProjectile : public AActor
 
 public:
 	AFarmPotatoProjectile();
-	void Launch(const UFarmWeaponDefinition& Weapon, const FVector& Direction);
+	void Launch(const UFarmWeaponDefinition& Weapon, FVector Direction, float Power, bool bSound, AFarmMonster* Target = nullptr);
 
 private:
 	UFUNCTION()
@@ -37,7 +37,18 @@ private:
 	TObjectPtr<UFarmCombatEffects> CombatEffects;
 
 	UPROPERTY(Transient)
-	TObjectPtr<const UFarmTurretDefinition> Turret;
+	TObjectPtr<const UFarmWeaponDefinition> Recipe;
+
+	virtual void LifeSpanExpired() override;
+	void ApplyHit(AFarmMonster& Enemy, FVector Direction, const FHitResult& Hit);
+	void SpreadGratin();
+	void Sizzle();
+	void AddLinks(AFarmMonster& First, TSet<AFarmMonster*>& Targets) const;
+	bool bTower = false;
+	bool bLanded = false;
+	FVector Start;
+	FTimerHandle HeatTimer;
+	double NextSizzle = 0.;
 
 	EFarmImpactKind ImpactKind{};
 	FVector TravelDirection = FVector::ZeroVector;

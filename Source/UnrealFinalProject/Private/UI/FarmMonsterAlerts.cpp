@@ -73,11 +73,56 @@ int32 UFarmHarvestHUD::PaintMonsterAlerts(const FGeometry& Geometry, FSlateWindo
 			continue;
 		}
 		Used.Add(Position);
-		const FVector2f Offset = FVector2f(Position) - FVector2f(AlertSize * .5f);
-		const FPaintGeometry Paint = Geometry.ToPaintGeometry(FVector2f(AlertSize), FSlateLayoutTransform(Offset));
+		const float Pulse = FMath::Sin(Monster->GetGameTimeSinceCreation() * 5.f);
+		const float Extent = AlertSize * (1.f + .042f * Pulse) * FMath::SmoothStep(0.f, .20f, Monster->GetGameTimeSinceCreation());
+		const FVector2f Offset = FVector2f(Position) - FVector2f(Extent * .5f);
+		const FPaintGeometry Paint = Geometry.ToPaintGeometry(FVector2f(Extent), FSlateLayoutTransform(Offset));
 		const float Angle = static_cast<float>(FMath::Atan2(Direction.Y, Direction.X));
 		FSlateDrawElement::MakeRotatedBox(Elements, Layer + 1, Paint, &MonsterBubble, ESlateDrawEffect::None, Angle);
 		FSlateDrawElement::MakeBox(Elements, Layer + 2, Paint, &MonsterIcon, ESlateDrawEffect::None);
 	}
 	return Used.IsEmpty() ? Layer : Layer + 2;
+}
+
+int32 UFarmHarvestHUD::PaintWarnings(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer) const
+{
+	const auto* Registry = GetWorld() ? GetWorld()->GetSubsystem<UFarmMonsterRegistry>() : nullptr;
+	if (!Registry)
+	{
+		return Layer;
+	}
+	TArray<FVector2D> Ring;
+	for (const auto& Entry : Registry->GetMonsters())
+	{
+		const AFarmMonster* Threat = Entry.Get();
+		if (!Threat || Threat->GetWarnings().IsEmpty())
+		{
+			continue;
+		}
+		const float Age = Threat->GetWindupProgress();
+		for (const FFarmWarning& Area : Threat->GetWarnings())
+		{
+			for (int32 Pass = 0; Pass < 3; ++Pass)
+			{
+				Ring.Reset(49);
+				const double Radius = Area.Radius * (Pass == 2 ? Age : 1.f);
+				for (int32 Step = 0; Step <= 48; ++Step)
+				{
+					const double Angle = UE_TWO_PI * Step / 48.;
+					FVector2D Point;
+					if (Project(Area.Center + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.) * Radius, Point))
+					{
+						Ring.Add(Point);
+					}
+				}
+				if (Ring.Num() == 49)
+				{
+					const FLinearColor Colors[] = {{.36f, .013f, .03f, .86f}, {1.f, .21f, .055f}, {1.f, .8f, .21f}};
+					FSlateDrawElement::MakeLines(Elements, Layer + Pass, Geometry.ToPaintGeometry(),
+						Ring, ESlateDrawEffect::None, Colors[Pass], true, Pass == 0 ? 9.f : 4.f);
+				}
+			}
+		}
+	}
+	return Layer + 3;
 }

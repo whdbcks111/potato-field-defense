@@ -11,6 +11,18 @@ class USkeletalMesh;
 class UPotatoHarvestComponent;
 class UPotatoPlantTarget;
 
+UENUM()
+enum class EFarmTrait : uint8
+{
+	Standard, Shell, Medic, Skater, Spore, Piper, Brute, Hex, Chef, Sage, King, Root
+};
+
+struct FFarmWarning
+{
+	FVector Center;
+	float Radius;
+};
+
 UCLASS(Abstract, Blueprintable)
 class AFarmMonster : public ACharacter
 {
@@ -19,6 +31,15 @@ class AFarmMonster : public ACharacter
 public:
 	AFarmMonster();
 	void ApplyFrost(float Duration);
+	void SetRank(bool bInBoss, bool bInElite);
+	bool IsBoss() const { return bBoss; }
+	bool IsSlowed() const { return FrostUntil > 0.; }
+	bool JamsTowers() const { return Trait == EFarmTrait::Hex && Health > 0.f; }
+	void Ignite(float Strength);
+	void Expose(float Duration);
+	void Push(float Distance, FVector Direction);
+	const TArray<FFarmWarning>& GetWarnings() const { return Warnings; }
+	float GetWindupProgress() const;
 	void StartRaid(const TArray<TWeakObjectPtr<UPotatoHarvestComponent>>& InPlots, float HealthScale, float SpeedScale);
 
 	UFUNCTION(BlueprintPure, Category = "Monster")
@@ -37,12 +58,34 @@ protected:
 
 	/** 기본 행동은 가까운 포기를 공격한다. 특수 몬스터는 이동과 공격 선택을 교체할 수 있다. */
 	virtual void UpdateBehavior(float DeltaSeconds);
+	virtual UMeshComponent* BodyVisual() const;
+	virtual void OnImpact();
 
 	UFUNCTION(BlueprintNativeEvent, Category = "Monster")
 	void PerformPlantAttack(UPotatoPlantTarget* Plant, FVector Direction);
 
 private:
 	void FindPlant();
+	void AdvanceTraits(double Now);
+	void Telegraph(const UPotatoPlantTarget& Plant);
+	void UpdatePace(double Now);
+	void AidAllies(double Now);
+
+	UPROPERTY(EditDefaultsOnly, Category = "Monster")
+	EFarmTrait Trait = EFarmTrait::Standard;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Monster|Audio", meta = (ToolTip = "등장할 때 재생할 농장 사운드 뱅크의 이름"))
+	FName EntranceCue = TEXT("Growl");
+
+	TArray<FFarmWarning> Warnings;
+	bool bBoss = false;
+	bool bElite = false;
+	double NextSkill = 0.;
+	double HasteUntil = 0.;
+	double ExposedUntil = 0.;
+	double BurnAt = 0.;
+	float BurnDamage = 0.f;
+	int32 TicksLeft = 0;
 	void Strike(UPotatoPlantTarget& Plant, const FVector& Direction, double Now);
 	bool UpdateKnockback(float DeltaSeconds);
 

@@ -2,43 +2,18 @@
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
-#include "Components/StaticMeshComponent.h"
+#include "Effects/FarmSeedImpact.h"
 #include "Effects/FarmCombatEffects.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
-#include "Materials/MaterialInstanceDynamic.h"
-#include "UObject/ConstructorHelpers.h"
-
-namespace
-{
-	const FName ParticleColor(TEXT("ParticleColor"));
-
-	void TintMesh(UMeshComponent& Mesh, const UFarmCombatEffects& Effects, const FLinearColor& Color)
-	{
-		UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(Effects.ParticleMaterial, &Mesh);
-		Material->SetVectorParameterValue(ParticleColor, Color);
-		Mesh.SetMaterial(0, Material);
-	}
-}
 
 AFarmImpactBurst::AFarmImpactBurst()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Origin")));
 	Fragments = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Fragments"));
-	Puffs = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Puffs"));
-	Accent = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Accent"));
-	Flash = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Flash"));
-
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	Fragments->SetStaticMesh(Cube.Object);
-	Puffs->SetStaticMesh(Sphere.Object);
-	Accent->SetStaticMesh(Cube.Object);
-	Flash->SetStaticMesh(Sphere.Object);
-	Flash->SetVisibility(false);
-	UStaticMeshComponent* Meshes[] = {Fragments.Get(), Puffs.Get(), Accent.Get(), Flash.Get()};
-	for (UStaticMeshComponent* Mesh : Meshes)
+	Debris = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Debris"));
+	for (UInstancedStaticMeshComponent* Mesh : {Fragments.Get(), Debris.Get()})
 	{
 		Mesh->SetupAttachment(GetRootComponent());
 		Mesh->SetMobility(EComponentMobility::Movable);
@@ -50,40 +25,21 @@ AFarmImpactBurst::AFarmImpactBurst()
 
 void AFarmImpactBurst::Arc(UWorld& World, const UFarmCombatEffects* Effects, FVector Start, FVector End)
 {
-	if (!Effects || !Effects->ParticleMaterial || World.GetNetMode() == NM_DedicatedServer)
+	if (!Effects || World.GetNetMode() == NM_DedicatedServer)
 	{
 		return;
 	}
-	auto* Burst = World.SpawnActor<AFarmImpactBurst>(Start, FRotator::ZeroRotator);
-	if (!Burst)
-	{
-		return;
-	}
-	Burst->SetActorTickEnabled(false);
-	Burst->SetLifeSpan(.16f);
-	TintMesh(*Burst->Accent, *Effects, FLinearColor(2.2f, 1.95f, 5.f));
-	TintMesh(*Burst->Fragments, *Effects, FLinearColor(1.f, .45f, 3.5f));
 	const FVector Span = End - Start;
-	const FVector Side = FVector::CrossProduct(Span, FVector::UpVector).GetSafeNormal();
-	FVector Previous = FVector::ZeroVector;
-	constexpr int32 Sections = 6;
-	for (int32 Index = 1; Index <= Sections; ++Index)
+	AFarmSeedImpact::Play(World, Effects->Chain, Start, Span);
+	if (Span.SizeSquared() > FMath::Square(130.))
 	{
-		const float Alpha = float(Index) / Sections;
-		const float Offset = Index == Sections ? 0.f : (Index % 2 ? 13.f : -13.f);
-		const FVector Point = Span * Alpha + Side * Offset + FVector::UpVector * (Alpha * (1.f - Alpha) * 95.f);
-		const FVector Segment = Point - Previous;
-		const FVector Center = (Previous + Point) * .5;
-		const double Length = (Segment.Size() + 2.) / 100.;
-		Burst->Accent->AddInstance(FTransform(Segment.Rotation(), Center, FVector(Length, .052, .052)));
-		Burst->Fragments->AddInstance(FTransform(Segment.Rotation(), Center - FVector::UpVector * 5., FVector(Length, .026, .026)));
-		Previous = Point;
+		AFarmSeedImpact::Play(World, Effects->Chain, Start, Span * .5 + FVector(0, 0, 24));
 	}
 }
 
 void AFarmImpactBurst::Spawn(UWorld& World, const UFarmCombatEffects* Effects, EFarmImpactKind Kind, const FVector& Position)
 {
-	if (!Effects || !Effects->ParticleMaterial || World.GetNetMode() == NM_DedicatedServer)
+	if (!Effects || World.GetNetMode() == NM_DedicatedServer)
 	{
 		return;
 	}
@@ -95,73 +51,54 @@ void AFarmImpactBurst::Spawn(UWorld& World, const UFarmCombatEffects* Effects, E
 	}
 }
 
-AFarmImpactBurst::FImpactPreset AFarmImpactBurst::GetPreset(EFarmImpactKind Kind)
+void AFarmImpactBurst::Start(const UFarmCombatEffects& Effects, EFarmImpactKind Kind)
 {
+	FRandomStream Random(GetUniqueID());
+	auto Emit = [&](const FFarmBurstSprite& Flash, const FParticleSettings& Pieces, const FParticleSettings& Dust)
+	{
+		AFarmSeedImpact::Play(*GetWorld(), Flash, GetActorLocation());
+		FillParticles(*Fragments, FragmentParticles, Random, Pieces);
+		FillParticles(*Debris, DebrisParticles, Random, Dust);
+		SetLifeSpan(1.12f * FMath::Max(Pieces.Lifetime, Dust.Lifetime));
+	};
+
 	switch (Kind)
 	{
 	case EFarmImpactKind::Slingshot:
-		return {
-			FLinearColor(2.5f, 1.85f, .72f), 29.0f, .13f,
-			FLinearColor(2.7f, 1.26f, .19f), {7, 67.0f, 5.0f, .26f, true},
-			{FLinearColor(1.7f, .52f, .08f), 9, 295.0f, {25.0f, 120.0f}, {20.0f, 4.0f, 4.0f}, .31f, 80.0f},
-			{FLinearColor(1.65f, 1.31f, .42f), 4, 115.0f, {90.0f, 180.0f}, {10.0f, 10.0f, 10.0f}, .25f, 0.0f},
-			.45f
-		};
+		Emit(Effects.PeelHit, {Effects.Peel, 6, 252.f, {25, 120}, 18.f, .34f, 720.f},
+			{Effects.Clod, 3, 122.f, {85, 175}, 9.f, .28f, 430.f});
+		break;
 	case EFarmImpactKind::Cannon:
-		return {
-			FLinearColor(3.5f, 2.2f, .88f), 56.0f, .17f,
-			FLinearColor(2.5f, .80f, .16f), {26, 154.0f, 11.0f, .40f, false},
-			{FLinearColor(2.20f, .39f, .045f), 17, 370.0f, {95.0f, 242.0f}, {29.0f, 6.0f, 7.0f}, .42f, 170.0f},
-			{FLinearColor(1.23f, .61f, .19f), 12, 224.0f, {30.0f, 136.0f}, {25.0f, 25.0f, 17.0f}, .49f, 180.0f},
-			.70f
-		};
+		Emit(Effects.SpudHit, {Effects.Peel, 14, 374.f, {95, 245}, 28.f, .51f, 780.f},
+			{Effects.Clod, 9, 223.f, {30, 130}, 17.f, .46f, 510.f});
+		break;
 	case EFarmImpactKind::CropBreak:
-		return {
-			FLinearColor(1.32f, 1.10f, .48f), 41.0f, .17f,
-			FLinearColor::Transparent, {},
-			{FLinearColor(.27f, .86f, .08f), 13, 171.0f, {185.0f, 355.0f}, {25.0f, 12.0f, 4.0f}, .59f, 780.0f},
-			{FLinearColor(.54f, .22f, .065f), 11, 210.0f, {73.0f, 148.0f}, {23.0f, 21.0f, 13.0f}, .51f, 380.0f},
-			.66f
-		};
+		Emit(Effects.Uproot, {Effects.Leaf, 9, 173.f, {185, 355}, 38.f, .68f, 790.f},
+			{Effects.Clod, 11, 207.f, {78, 145}, 23.f, .50f, 380.f});
+		break;
 	case EFarmImpactKind::ZombieDefeat:
-		return {
-			FLinearColor(2.10f, 1.78f, 3.0f), 68.0f, .16f,
-			FLinearColor(1.61f, .68f, 2.5f), {16, 128.0f, 8.0f, .36f, false},
-			{FLinearColor(.76f, .10f, 1.12f), 21, 355.0f, {-70.0f, 245.0f}, {23.0f, 13.0f, 8.0f}, .57f, 750.0f},
-			{FLinearColor(1.25f, .97f, 1.47f), 9, 163.0f, {40.0f, 130.0f}, {30.0f, 26.0f, 24.0f}, .44f, 280.0f},
-			.67f
-		};
+		Emit(Effects.Defeat, {Effects.Yam, 15, 337.f, {-40, 241}, 30.f, .61f, 750.f},
+			{Effects.Leaf, 6, 212.f, {80, 240}, 25.f, .56f, 630.f});
+		break;
 	}
-	checkNoEntry();
-	return {};
-}
-
-void AFarmImpactBurst::Start(const UFarmCombatEffects& Effects, EFarmImpactKind Kind)
-{
-	const FImpactPreset Preset = GetPreset(Kind);
-	FRandomStream Random(GetUniqueID());
-	const float AccentAngle = static_cast<float>(Random.FRandRange(0.0f, UE_TWO_PI));
-	ConfigureFlash(Effects, Preset.FlashColor, Preset.FlashDiameter, Preset.FlashTime);
-	if (Preset.Shape.Count > 0)
-	{
-		ConfigureAccent(Effects, Preset.AccentColor, Preset.Shape, AccentAngle);
-	}
-	FillParticles(*Fragments, FragmentParticles, Effects, Random, Preset.Fragments);
-	FillParticles(*Puffs, PuffParticles, Effects, Random, Preset.Puffs);
-	SetLifeSpan(Preset.Duration);
 }
 
 void AFarmImpactBurst::FillParticles(UInstancedStaticMeshComponent& Mesh, TArray<FParticle>& Particles,
-	const UFarmCombatEffects& Effects, FRandomStream& Random, const FParticleSettings& Settings)
+	FRandomStream& Random, const FParticleSettings& Settings)
 {
-	TintMesh(Mesh, Effects, Settings.Color);
+	if (!Settings.Shape)
+	{
+		return;
+	}
+	Mesh.SetStaticMesh(Settings.Shape);
+	const double Extent = FMath::Max(1., Settings.Shape->GetBoundingBox().GetSize().GetMax());
 	Particles.Reserve(Settings.Count);
 	for (int32 Index = 0; Index < Settings.Count; ++Index)
 	{
 		const float Angle = UE_TWO_PI * (Index + Random.FRand()) / Settings.Count;
 		const float TravelSpeed = Random.FRandRange(.55f, 1.2f) * Settings.Speed;
 		const FVector Velocity(FMath::Cos(Angle) * TravelSpeed, FMath::Sin(Angle) * TravelSpeed, Random.FRandRange(Settings.Lift.X, Settings.Lift.Y));
-		const FVector Scale = Settings.Size * (Random.FRandRange(.62f, 1.22f) / 100.0f);
+		const FVector Scale(Settings.Size * Random.FRandRange(.68f, 1.17f) / Extent);
 		const FVector Origin = Velocity.GetSafeNormal() * Random.FRandRange(5.0f, 18.0f);
 		const float ParticleLifetime = Settings.Lifetime * static_cast<float>(Random.FRandRange(.72f, 1.12f));
 		Particles.Add({Origin, Velocity, Scale, Random.VRand() * Settings.SpinSpeed, ParticleLifetime});
@@ -169,35 +106,12 @@ void AFarmImpactBurst::FillParticles(UInstancedStaticMeshComponent& Mesh, TArray
 	}
 }
 
-void AFarmImpactBurst::ConfigureFlash(const UFarmCombatEffects& Effects, const FLinearColor& Color, float Diameter, float Duration)
-{
-	TintMesh(*Flash, Effects, Color);
-	FlashScale = Diameter / 100.0f;
-	FlashDuration = Duration;
-	UpdateFlash();
-}
-
-void AFarmImpactBurst::ConfigureAccent(const UFarmCombatEffects& Effects, const FLinearColor& Color,
-	const FRadialAccent& Shape, float Angle)
-{
-	TintMesh(*Accent, Effects, Color);
-	AccentShape = Shape;
-	AccentStartAngle = Angle;
-	for (int32 Index = 0; Index < Shape.Count; ++Index)
-	{
-		Accent->AddInstance(FTransform::Identity);
-	}
-	UpdateAccent();
-}
-
 void AFarmImpactBurst::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Elapsed += DeltaSeconds;
 	UpdateParticles(*Fragments, FragmentParticles);
-	UpdateParticles(*Puffs, PuffParticles);
-	UpdateFlash();
-	UpdateAccent();
+	UpdateParticles(*Debris, DebrisParticles);
 }
 
 void AFarmImpactBurst::UpdateParticles(UInstancedStaticMeshComponent& Mesh, const TArray<FParticle>& Particles)
@@ -210,61 +124,11 @@ void AFarmImpactBurst::UpdateParticles(UInstancedStaticMeshComponent& Mesh, cons
 	for (const FParticle& Particle : Particles)
 	{
 		const float Age = FMath::Min(Particle.Lifetime, Elapsed);
-		const float Fade = 1.0f - FMath::SmoothStep(Particle.Lifetime * .27f, Particle.Lifetime, Age);
+		const float Fade = 1.0f - FMath::SmoothStep(Particle.Lifetime * .49f, Particle.Lifetime, Age);
 		const FVector Location = Particle.Origin + Particle.Velocity * Age + FVector(0, 0, -360.0f * Age * Age);
 		const FRotator Direction = Particle.Velocity.Rotation();
 		const FRotator Rotation = Direction + FRotator(Particle.Spin.X, Particle.Spin.Y, Particle.Spin.Z) * Age;
 		Transforms.Emplace(Rotation, Location, Particle.Scale * Fade);
 	}
 	Mesh.BatchUpdateInstancesTransforms(0, Transforms, false, true, true);
-}
-
-void AFarmImpactBurst::UpdateFlash()
-{
-	if (Elapsed >= FlashDuration)
-	{
-		if (Flash->IsVisible())
-		{
-			Flash->SetVisibility(false);
-		}
-		return;
-	}
-
-	const float Progress = Elapsed / FlashDuration;
-	const float Rise = FMath::SmoothStep(0.0f, .22f, Progress);
-	const float Fall = 1.0f - FMath::SmoothStep(.22f, 1.0f, Progress);
-	const float Scale = FlashScale * FMath::Lerp(.36f, 1.0f, Rise) * Fall;
-	Flash->SetRelativeScale3D(FVector(Scale, Scale, Scale * .72f));
-	Flash->SetVisibility(true);
-}
-
-void AFarmImpactBurst::UpdateAccent()
-{
-	if (Elapsed >= AccentShape.Duration)
-	{
-		if (Accent->IsVisible() && AccentShape.Count > 0)
-		{
-			Accent->SetVisibility(false);
-		}
-		return;
-	}
-
-	const float Progress = Elapsed / AccentShape.Duration;
-	const float Radius = FMath::InterpEaseOut(AccentShape.Radius * .22f, AccentShape.Radius, Progress, 2.4f);
-	const float Fade = 1.0f - FMath::SmoothStep(.20f, 1.0f, Progress);
-	const float Width = AccentShape.Width * Fade;
-	const float ArcLength = UE_TWO_PI * Radius / AccentShape.Count;
-	Transforms.Reset(AccentShape.Count);
-	for (int32 Index = 0; Index < AccentShape.Count; ++Index)
-	{
-		const float Angle = AccentStartAngle + UE_TWO_PI * Index / AccentShape.Count;
-		const FVector Direction(FMath::Cos(Angle), FMath::Sin(Angle), 0);
-		const float Length = AccentShape.bSpokes
-			? FMath::Lerp(20.0f, 49.0f, Fade) * Fade
-			: ArcLength * FMath::Lerp(.62f, .95f, Fade);
-		const FRotator Rotation(0, FMath::RadiansToDegrees(Angle) + (AccentShape.bSpokes ? 0.0f : 90.0f), 0);
-		const FVector Location = Direction * Radius + FVector(0, 0, 7.0f * Fade);
-		Transforms.Emplace(Rotation, Location, FVector(Length, Width, Width * .55f) / 100.0f);
-	}
-	Accent->BatchUpdateInstancesTransforms(0, Transforms, false, true, true);
 }

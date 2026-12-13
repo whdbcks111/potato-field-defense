@@ -1,0 +1,163 @@
+#include "CoreMinimal.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Character/FarmMonster.h"
+#include "Engine/World.h"
+#include "Gameplay/FarmPerks.h"
+#include "Inventory/FarmWeaponInventoryComponent.h"
+#include "Inventory/PotatoWalletComponent.h"
+#include "Item/FarmGearLevels.h"
+#include "Item/FarmTurretDefinition.h"
+#include "Misc/AutomationTest.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmCraftTest, "Farm.Crafting.MaterialsAndOwnership",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FFarmCraftTest::RunTest(const FString& Parameters)
+{
+	auto* Wallet = NewObject<UPotatoWalletComponent>();
+	auto* Inventory = NewObject<UFarmWeaponInventoryComponent>();
+	auto* Recipe = NewObject<UFarmWeaponDefinition>();
+	Recipe->PotatoPrice = 6;
+	Recipe->Ingredient = EFarmIngredient::Sprout;
+	Recipe->IngredientCount = 2;
+	Wallet->StoreHarvest(6, FVector::ZeroVector);
+	Wallet->Collect(EFarmIngredient::Crystal, FVector::ZeroVector);
+	Wallet->Collect(EFarmIngredient::Sprout, FVector::ZeroVector);
+	TestFalse(TEXT("새순 부족"), Inventory->PurchaseOrEquip(*Recipe, *Wallet));
+	TestEqual(TEXT("실패해도 감자 보존"), Wallet->GetPotatoCount(), 6);
+	TestEqual(TEXT("실패해도 새순 보존"), Wallet->Count(EFarmIngredient::Sprout), 1);
+	Wallet->Collect(EFarmIngredient::Sprout, FVector::ZeroVector);
+	TestTrue(TEXT("정확한 수량으로 제작"), Inventory->PurchaseOrEquip(*Recipe, *Wallet));
+	TestEqual(TEXT("감자 차감"), Wallet->GetPotatoCount(), 0);
+	TestEqual(TEXT("새순 차감"), Wallet->Count(EFarmIngredient::Sprout), 0);
+	TestEqual(TEXT("다른 재료 보존"), Wallet->Count(EFarmIngredient::Crystal), 1);
+	auto* Other = NewObject<UFarmWeaponDefinition>();
+	Other->PotatoPrice = 3;
+	Wallet->StoreHarvest(4, FVector::ZeroVector);
+	TestTrue(TEXT("두 번째 무기"), Inventory->PurchaseOrEquip(*Other, *Wallet));
+	TestTrue(TEXT("이미 만든 무기 재장착"), Inventory->PurchaseOrEquip(*Recipe, *Wallet));
+	TestEqual(TEXT("교체 비용 없음"), Wallet->GetPotatoCount(), 1);
+	TestTrue(TEXT("강화 전용 복제본"), Inventory->EquippedStats() && Inventory->EquippedStats() != Recipe);
+	TestFalse(TEXT("음수 소비 거부"), Wallet->TrySpend(-1));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmUpgradeTest, "Farm.Crafting.UpgradeIsolation",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FFarmUpgradeTest::RunTest(const FString& Parameters)
+{
+	for (UFarmWeaponDefinition* Base : TArray<UFarmWeaponDefinition*>{
+		NewObject<UFarmWeaponDefinition>(), NewObject<UFarmTurretDefinition>()})
+	{
+		auto* Items = NewObject<UPotatoWalletComponent>();
+		auto* Copy = DuplicateObject<UFarmWeaponDefinition>(Base, GetTransientPackage());
+		FFarmGearLevels Levels;
+		TestFalse(TEXT("감자 부족"), Levels.Buy(EFarmUpgrade::Power, *Base, *Copy, *Items));
+		Items->StoreHarvest(200, FVector::ZeroVector);
+		TestFalse(TEXT("원본 변경 차단"), Levels.Buy(EFarmUpgrade::Power, *Base, *Base, *Items));
+		TestFalse(TEXT("잘못된 종류 거부"), Levels.Buy(EFarmUpgrade::Count, *Base, *Copy, *Items));
+		for (auto Stat : { EFarmUpgrade::Power, EFarmUpgrade::Speed, EFarmUpgrade::Range })
+		{
+			for (int32 Level = 0; Level < 3; ++Level)
+			{
+				const auto Cost = Levels.Quote(Stat, *Base, *Copy, false);
+				const int32 Before = Items->GetPotatoCount();
+				TestTrue(TEXT("단계 강화"), Levels.Buy(Stat, *Base, *Copy, *Items, true));
+				TestEqual(TEXT("알뜰살뜰 할인"), Before - Items->GetPotatoCount(), Cost.Cost - 1);
+				TestEqual(TEXT("예고한 수치 적용"), Levels.Quote(Stat, *Base, *Copy, false).Current, Cost.Next);
+			}
+			const int32 Before = Items->GetPotatoCount();
+			TestFalse(TEXT("강화 상한"), Levels.Buy(Stat, *Base, *Copy, *Items));
+			TestEqual(TEXT("상한 초과 시 잔액 보존"), Items->GetPotatoCount(), Before);
+		}
+		TestTrue(TEXT("동일 종류의 다른 장비와 원본 보존"), Copy->Damage > Base->Damage &&
+			Copy->AttackInterval < Base->AttackInterval && Copy->ProjectileRange > Base->ProjectileRange);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmSeasonTest, "Farm.Season.RosterAndPerks",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FFarmSeasonTest::RunTest(const FString& Parameters)
+{
+	const auto* Season = LoadObject<UFarmSeason>(nullptr, TEXT("/Game/Gameplay/Farm/DA_FarmSeason.DA_FarmSeason"));
+	if (!TestNotNull(TEXT("웨이브 설정"), Season))
+	{
+		return false;
+	}
+	TSet<UClass*> Monsters;
+	TSet<UClass*> Bosses;
+	TestEqual(TEXT("기본 웨이브"), Season->Waves.Num(), 30);
+	for (int32 Index = 0; Index < Season->Waves.Num(); ++Index)
+	{
+		const FFarmWave& Wave = Season->Waves[Index];
+		TestFalse(TEXT("소환 목록"), Wave.Order.IsEmpty());
+		for (const auto& Entry : Wave.Order)
+		{
+			TestNotNull(TEXT("일반 몬스터"), Entry.Get());
+			Monsters.Add(Entry.Get());
+		}
+		TestEqual(TEXT("10웨이브마다 보스"), Wave.Boss.Get() != nullptr, (Index + 1) % 10 == 0);
+		if (Wave.Boss)
+		{
+			Bosses.Add(Wave.Boss.Get());
+		}
+	}
+	TestNotNull(TEXT("왕고구마 다음 최종 보스"), Season->FinalBoss.Get());
+	Bosses.Add(Season->FinalBoss.Get());
+	TestEqual(TEXT("일반 몬스터 종류"), Monsters.Num(), 10);
+	TestEqual(TEXT("보스 종류"), Bosses.Num(), 4);
+	TestEqual(TEXT("보상 종류"), Season->Gifts.Num(), 20);
+	UWorld* TestWorld = NewObject<UWorld>();
+	auto* Perks = NewObject<UFarmPerks>(TestWorld);
+	for (int32 Index = 0; Index < Season->Gifts.Num(); ++Index)
+	{
+		if (!TestTrue(TEXT("보상 뽑기"), Perks->Offer(*Season)))
+		{
+			return false;
+		}
+		TestEqual(TEXT("남은 보상 안에서 세 가지"), Perks->GetChoices().Num(), FMath::Min(3, Season->Gifts.Num() - Index));
+		TestFalse(TEXT("목록 밖 선택 거부"), Perks->Pick(*Season, INDEX_NONE));
+		TestTrue(TEXT("보상 한 개 적용"), Perks->Pick(*Season, 0));
+		TestFalse(TEXT("같은 창의 중복 선택 거부"), Perks->Pick(*Season, 0));
+	}
+	TestEqual(TEXT("중복 없이 모두 획득"), Perks->GetOwned().Num(), 20);
+	TestFalse(TEXT("소진 후 선택창 생략"), Perks->Offer(*Season));
+	TestTrue(TEXT("세 번째 무기 공격"), Perks->IsEcho(false, 3) && !Perks->IsEcho(false, 2));
+	TestTrue(TEXT("네 번째 포탑 공격"), Perks->IsEcho(true, 4) && !Perks->IsEcho(true, 3));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmCultivationTest, "Farm.Cultivation.CoverageAndStacking",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FFarmCultivationTest::RunTest(const FString& Parameters)
+{
+	const auto* Mill = LoadObject<UFarmTurretDefinition>(nullptr, TEXT("/Game/Item/Turrets/DA_Clover.DA_Clover"));
+	const auto* Drum = LoadObject<UFarmTurretDefinition>(nullptr, TEXT("/Game/Item/Turrets/DA_Drum.DA_Drum"));
+	if (!TestNotNull(TEXT("네잎 풍차탑"), Mill) || !TestNotNull(TEXT("풍년 북탑"), Drum))
+	{
+		return false;
+	}
+	TestTrue(TEXT("배치 표식"), Mill->CultivationIcon && Drum->CultivationIcon && Mill->CultivationIcon != Drum->CultivationIcon);
+	TestTrue(TEXT("지면 사거리 경계 포함"), Drum->Covers(FVector::ZeroVector, FVector(0, Drum->ProjectileRange, 100)));
+	TestFalse(TEXT("경계 밖 제외"), Drum->Covers(FVector::ZeroVector, FVector(Drum->ProjectileRange + .5, 0, 0)));
+
+	FFarmCultivation Bonus;
+	TestFalse(TEXT("기본 수확"), Bonus.IsActive());
+	Bonus.Include(Mill->Cultivation);
+	TestTrue(TEXT("두 효과 동시 적용 가능"), Drum->Cultivation.Improves(Bonus));
+	TestFalse(TEXT("중복 미리보기 방지"), Mill->Cultivation.Improves(Bonus));
+	Bonus.Include(Drum->Cultivation);
+	Bonus.Include(Drum->Cultivation);
+	Bonus.Include(Mill->Cultivation);
+	TestEqual(TEXT("판정 빈도 1.5배"), Bonus.GrowthRate, 1.5f);
+	TestEqual(TEXT("수확 시간 1.4초"), 2.f * Bonus.HarvestTimeScale, 1.4f);
+	return true;
+}
+
+#endif

@@ -28,7 +28,7 @@ FVector UFarmWeaponShopTarget::GetInteractionPoint(const FVector& Origin) const
 
 FText UFarmWeaponShopTarget::GetInteractionText() const
 {
-	return NSLOCTEXT("FarmShop", "OpenShop", "상점 열기");
+	return NSLOCTEXT("FarmShop", "OpenShop", "제작소 열기");
 }
 
 bool UFarmWeaponShopTarget::IsAvailable() const

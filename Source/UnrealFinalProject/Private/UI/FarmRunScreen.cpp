@@ -5,6 +5,10 @@
 #include "Camera/CameraComponent.h"
 #include "Character/FarmPlayerController.h"
 #include "Components/Button.h"
+#include "Components/Image.h"
+#include "Components/ProgressBar.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Gameplay/FarmPerks.h"
 #include "Components/PointLightComponent.h"
 #include "Components/TextBlock.h"
 #include "Engine/World.h"
@@ -39,6 +43,13 @@ void UFarmRunScreen::NativeOnInitialized()
 	{
 		Progress = NewObject<UFarmRecord>(this);
 	}
+	if (GiftLeftButton && GiftMiddleButton && GiftRightButton && EndlessButton)
+	{
+		GiftLeftButton->OnClicked.AddDynamic(this, &UFarmRunScreen::OnGiftLeft);
+		GiftMiddleButton->OnClicked.AddDynamic(this, &UFarmRunScreen::OnGiftMiddle);
+		GiftRightButton->OnClicked.AddDynamic(this, &UFarmRunScreen::OnGiftRight);
+		EndlessButton->OnClicked.AddDynamic(this, &UFarmRunScreen::OnEndless);
+	}
 	BeginButton->OnClicked.AddDynamic(this, &UFarmRunScreen::OnBegin);
 	HelpButton->OnClicked.AddDynamic(this, &UFarmRunScreen::OnHelp);
 	ExitButton->OnClicked.AddDynamic(this, &UFarmRunScreen::OnExit);
@@ -61,20 +72,53 @@ void UFarmRunScreen::NativeOnInitialized()
 		Audio->ToggleEffects();
 	}
 	UpdateSoundLabels();
-	Best->SetText(Progress->BestWave ? FText::Format(LOCTEXT("Best", "최고 기록   {0} 웨이브"), Progress->BestWave) :
+	Best->SetText(Progress->BestWave ? FText::Format(Progress->bCleared ? LOCTEXT("Cleared", "클리어  ·  최고 {0} 웨이브") : LOCTEXT("Best", "최고 기록   {0} 웨이브"), Progress->BestWave) :
 		LOCTEXT("Welcome", "감자를 캐서 밭을 지켜요"));
 	ShowPage(EPage::Title);
 }
 
 void UFarmRunScreen::ShowPage(EPage NewPage)
 {
+	const bool bReturn = bHelp;
 	Page = NewPage;
 	bHelp = false;
 	const bool bPlay = Page == EPage::Playing;
 	const bool bEnd = Page == EPage::Lost;
-	const bool bMenu = bEnd || Page == EPage::Paused;
+	const bool bWon = Page == EPage::Victory;
+	const bool bMenu = bEnd || bWon || Page == EPage::Paused;
+	if (GiftsPane && EndlessButton && VictorySeal && Collected)
+	{
+		Display(GiftsPane, Page == EPage::Gifts);
+		Display(VictorySeal, bWon);
+		Display(Collected, Page == EPage::Paused);
+		EndlessButton->SetVisibility(bWon ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		if (Page == EPage::Gifts)
+		{
+			ShowGifts();
+		}
+		else if (Page == EPage::Paused)
+		{
+			ShowCollection();
+		}
+	}
 	Display(TitlePane, Page == EPage::Title);
+	bShowingTools = bPlay;
 	Display(GamePane, bPlay);
+	if (bPlay)
+	{
+		Arrive(GamePane, FVector2D(0, -48), .02f, .98f);
+	}
+	else if (Page == EPage::Title)
+	{
+		Arrive(TitlePane, FVector2D(-120, 10), 0.f, .91f, .45f);
+		Arrive(BeginButton, FVector2D(0, 34), .06f, .90f);
+		Arrive(HelpButton, FVector2D(0, 32), .09f, .90f);
+		Arrive(ExitButton, FVector2D(0, 28), .12f, .90f);
+	}
+	if (!bPlay && !bReturn)
+	{
+		Arrive(Settings, FVector2D(0, 28), .1f, .97f);
+	}
 	Display(Lesson, bPlay && !Progress->bTrained);
 	Display(Modal, bMenu);
 	Display(HelpCard, false);
@@ -84,10 +128,71 @@ void UFarmRunScreen::ShowPage(EPage NewPage)
 	AgainButton->SetVisibility(bEnd ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (bMenu)
 	{
-		Heading->SetText(bEnd ? LOCTEXT("Lost","밭을 모두 잃었어요") : LOCTEXT("Pause","잠시 쉬어 가요"));
-		Summary->SetText(FText::Format(LOCTEXT("Stats","도달 웨이브  {0}     남은 감자밭  {1}/{2}"), LastWave, FMath::Max(0, Remaining), InitialPlants));
+		Heading->SetText(bWon ? LOCTEXT("Winner", "게임 클리어") : bEnd ? LOCTEXT("Lost","게임 오버") : LOCTEXT("Pause","일시 정지"));
+		Summary->SetText(FText::Format(LOCTEXT("Survivors","남은 작물  {0} / {1}"), FMath::Max(0, Remaining), InitialPlants));
 		Record->SetText(FText::Format(LOCTEXT("High","최고 기록   {0} 웨이브"), Progress->BestWave));
+		Arrive(EndCard, FVector2D(0, 94), 0.f, .72f, .38f);
+		Arrive(Heading, FVector2D(0, -22), .1f, .75f);
+		if (bWon)
+		{
+			Arrive(VictorySeal, FVector2D(0, -52), .18f, .45f);
+		}
+		StartRoute(!bReturn && (bEnd || bWon));
 	}
+}
+
+void UFarmRunScreen::StartRoute(bool bAnimate)
+{
+	if (!RouteProgress || !RouteHat || !RouteValue || !Director.IsValid())
+	{
+		return;
+	}
+	const auto* Season = Director->GetSeason();
+	const int32 LastStage = Season ? FMath::Max(1, Season->Waves.Num()) : 30;
+	// 무한 도전에서는 다음 구간까지 선을 늘려 실제 도달 지점을 유지한다.
+	RouteLimit = FMath::Max(1, FMath::DivideAndRoundUp(LastWave, LastStage)) * LastStage;
+	RouteFirst->SetText(FText::AsNumber(RouteLimit / 3));
+	RouteSecond->SetText(FText::AsNumber(2 * RouteLimit / 3));
+	RouteLast->SetText(FText::AsNumber(RouteLimit));
+	RouteStep = -1;
+	RouteTime = bAnimate ? -.36f : 3.f;
+	bRunningRoute = true;
+	UpdateRoute(0.f);
+}
+
+void UFarmRunScreen::UpdateRoute(float Delta)
+{
+	if (!bRunningRoute)
+	{
+		return;
+	}
+	RouteTime += FMath::Min(.05f, Delta);
+	const float End = static_cast<float>(LastWave) / RouteLimit;
+	const float Duration = .49f + 1.17f * FMath::Sqrt(End);
+	const float T = FMath::Clamp(RouteTime / Duration, 0.f, 1.f);
+	const float Percent = End * FMath::SmoothStep(0.f, 1.f, T);
+	const float Stop = FMath::Clamp((RouteTime - Duration) / .31f, 0.f, 1.f);
+	const float Travel = UE_PI * Percent * 15.f;
+	const float Hop = FMath::Abs(FMath::Sin(Travel)) * FMath::Sin(T * UE_PI);
+	const float Bounce = FMath::Sin(UE_PI * Stop) * (1.f - Stop);
+	const float Width = CastChecked<UCanvasPanelSlot>(RouteProgress->Slot)->GetSize().X;
+	const float X = Width * Percent;
+	RouteProgress->SetPercent(Percent);
+	RouteHat->SetRenderTranslation(FVector2D(X, -Hop * 13.f - Bounce * 24.f));
+	RouteHat->SetRenderTransformAngle(6.5f * FMath::Sin(2.f * Travel) * FMath::Sin(UE_PI * T) + 9.f * Bounce);
+	RouteHat->SetRenderScale(FVector2D(1.f + Bounce * .22f, 1.f + .08f * Hop + Bounce * .18f));
+	RouteValue->SetRenderTranslation(FVector2D(FMath::Clamp(X, 19.f, Width - 19.f), -Bounce * 7.f));
+	const int32 StepNow = T >= 1.f ? LastWave : FMath::FloorToInt(Percent * RouteLimit);
+	if (RouteStep != StepNow)
+	{
+		if (RouteStep >= 0 && (StepNow == LastWave || StepNow % 3 == 0))
+		{
+			UFarmSoundManager::Cue(this, TEXT("Coin"), .17f, .86f + Percent * .50f);
+		}
+		RouteStep = StepNow;
+		RouteValue->SetText(FText::Format(LOCTEXT("Reached", "{0} 웨이브"), RouteStep));
+	}
+	bRunningRoute = Stop < 1.f;
 }
 
 void UFarmRunScreen::NativeTick(const FGeometry& Geometry, float Delta)
@@ -96,6 +201,15 @@ void UFarmRunScreen::NativeTick(const FGeometry& Geometry, float Delta)
 	if (!Player.IsValid() || !Player->GetPawn() || bLeaving)
 	{
 		return;
+	}
+	if (Pending != EAction::None)
+	{
+		ContinueNavigation();
+		return;
+	}
+	if (Page == EPage::Lost || Page == EPage::Victory)
+	{
+		UpdateRoute(Delta);
 	}
 	if (!bReady)
 	{
@@ -109,7 +223,8 @@ void UFarmRunScreen::NativeTick(const FGeometry& Geometry, float Delta)
 		Origin = Player->GetPawn()->GetActorLocation();
 		if (GetWorld()->URL.HasOption(TEXT("Retry")))
 		{
-			OnBegin();
+			ShowPage(EPage::Playing);
+			Player->StartFarm();
 		}
 		else
 		{
@@ -161,7 +276,10 @@ void UFarmRunScreen::UpdateTitle(float Delta)
 	const FVector Aim = Origin + FVector(0, 0, 3) - Facing.RotateVector(FVector::RightVector) * 90.0;
 	Camera->SetActorLocationAndRotation(Aim - Facing.Vector() * 501., Facing);
 	Player->GetPawn()->SetActorRotation(FRotator(0, 193, 0));
-	TitlePane->SetRenderTranslation(FVector2D(0, 5 * FMath::Sin(Age * 1.65f)));
+	if (FarmLogo)
+	{
+		FarmLogo->SetRenderTranslation(FVector2D(0, 6 * FMath::Sin(Age * 1.65f)));
+	}
 }
 
 void UFarmRunScreen::CheckField()
@@ -176,6 +294,27 @@ void UFarmRunScreen::CheckField()
 			Progress->BestWave = Wave;
 			SaveRecord();
 		}
+	}
+	if (Count > 0 && (Director->IsVictory() || Director->IsChoosing()))
+	{
+		Remaining = Count;
+		Field->SetText(FText::Format(LOCTEXT("Field", "밭  {0} / {1}"), Count, InitialPlants));
+		Player->SetMenuOpen(true);
+		if (Director->IsVictory())
+		{
+			Progress->bCleared = true;
+			SaveRecord();
+			ShowPage(EPage::Victory);
+			GetWorld()->GetSubsystem<UFarmSoundManager>()->Music(TEXT("Victory"));
+			UFarmSoundManager::Cue(this, TEXT("Fanfare"));
+		}
+		else
+		{
+			ShowPage(EPage::Gifts);
+			UFarmSoundManager::Cue(this, TEXT("Gifts"));
+		}
+		Player->SetPause(true);
+		return;
 	}
 	if (Count == Remaining)
 	{
@@ -193,10 +332,104 @@ void UFarmRunScreen::CheckField()
 	}
 }
 
+void UFarmRunScreen::ShowGifts()
+{
+	const UFarmSeason* Season = Director->GetSeason();
+	const auto& Offered = GetWorld()->GetSubsystem<UFarmPerks>()->GetChoices();
+	Display(GiftTable, true);
+	Arrive(GiftTable, FVector2D(0, 60), 0.f, .92f);
+	GiftsHeading->SetText(FText::Format(LOCTEXT("Gift", "웨이브 {0} 클리어"), LastWave));
+	UButton* GiftButtons[] = {GiftLeftButton, GiftMiddleButton, GiftRightButton};
+	UTextBlock* Names[] = {GiftNameLeft, GiftNameMiddle, GiftNameRight};
+	UTextBlock* Details[] = {GiftBodyLeft, GiftBodyMiddle, GiftBodyRight};
+	UImage* Icons[] = {GiftIconLeft, GiftIconMiddle, GiftIconRight};
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		const bool bShow = Offered.IsValidIndex(Index) && Season && Season->Gifts.IsValidIndex(Offered[Index]);
+		GiftButtons[Index]->SetVisibility(bShow ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		if (bShow)
+		{
+			// 무한 도전에서 후보가 두 개나 한 개만 남아도 가운데로 모은다.
+			auto* GiftSlot = CastChecked<UCanvasPanelSlot>(GiftButtons[Index]->Slot);
+			const double Center = CastChecked<UCanvasPanelSlot>(GiftTable->Slot)->GetSize().X * .5;
+			const double StepX = GiftSlot->GetSize().X + 22.;
+			GiftSlot->SetPosition(FVector2D(Center - GiftSlot->GetSize().X * .5 + (Index - (Offered.Num() - 1) * .5) * StepX, GiftSlot->GetPosition().Y));
+			Arrive(GiftButtons[Index], FVector2D(0, 112), Index * .065f, .66f, .38f);
+			const auto& Gift = Season->Gifts[Offered[Index]];
+			Names[Index]->SetText(Gift.Title);
+			Details[Index]->SetText(Gift.Detail);
+			Icons[Index]->SetBrushFromTexture(Gift.Icon);
+		}
+	}
+}
+
+void UFarmRunScreen::ShowCollection()
+{
+	const auto* Season = Director->GetSeason();
+	const auto* Perks = GetWorld()->GetSubsystem<UFarmPerks>();
+	TArray<FText> Titles;
+	if (Season)
+	{
+		for (const auto& Gift : Season->Gifts)
+		{
+			if (Perks->Has(Gift.Perk))
+			{
+				Titles.Add(Gift.Title);
+			}
+		}
+	}
+	Collected->SetText(Titles.IsEmpty() ? LOCTEXT("NoGift", "첫 보상  ·  3웨이브 클리어") :
+		FText::Join(LOCTEXT("Join", "   ·   "), Titles));
+}
+
+void UFarmRunScreen::Choose(int32 Index)
+{
+	if (Pending == EAction::None && Page == EPage::Gifts && Director.IsValid() && Director->TakeGift(Index))
+	{
+		UFarmSoundManager::Cue(this, TEXT("Select"));
+		OnResume();
+	}
+}
+
+void UFarmRunScreen::OnGiftLeft()
+{
+	Choose(0);
+}
+
+void UFarmRunScreen::OnGiftMiddle()
+{
+	Choose(1);
+}
+
+void UFarmRunScreen::OnGiftRight()
+{
+	Choose(2);
+}
+
+void UFarmRunScreen::OnEndless()
+{
+	if (Pending == EAction::None && Page == EPage::Victory && Director.IsValid() && Director->ContinueEndless())
+	{
+		OnResume();
+	}
+}
+
 void UFarmRunScreen::UpdateLesson()
 {
 	const bool bBusy = Player->IsShopping() || Player->IsPlacing();
-	Display(GamePane, !bBusy);
+	if (bShowingTools == bBusy)
+	{
+		bShowingTools = !bBusy;
+		if (bBusy)
+		{
+			Depart(GamePane, FVector2D(0, -40));
+		}
+		else
+		{
+			Display(GamePane, true);
+			Arrive(GamePane, FVector2D(0, -48), .04f, .97f);
+		}
+	}
 	if (Progress->bTrained)
 	{
 		return;
@@ -212,18 +445,27 @@ void UFarmRunScreen::UpdateLesson()
 	if (Next != Step)
 	{
 		Step = Next;
-		Display(MoveKeys, Step == 0);
+		if (Step == 0)
+		{
+			Display(MoveKeys, true);
+			Arrive(MoveKeys, FVector2D(0, 42));
+		}
+		else
+		{
+			Depart(MoveKeys, FVector2D(0, -26));
+		}
+		Arrive(LessonCard, FVector2D(-76, 0), 0.f, .96f);
 		Goal->SetText(Step == 0 ? LOCTEXT("Move","농부 움직이기") : Step == 1 ?
-			LOCTEXT("Gather","감자 3개 모으기") : LOCTEXT("Visit","상점에서 첫 장비 사기"));
+			LOCTEXT("Gather","감자 3개 모으기") : LOCTEXT("Visit","제작소에서 새총 만들기"));
 		Tip->SetText(Step == 0 ? LOCTEXT("First","W A S D 로 감자에 다가가요") : Step == 1 ?
-			LOCTEXT("Hold","감자 옆에서 우클릭을 2초 동안 눌러요") : LOCTEXT("Buy","토끼 옆에서 우클릭해 새총을 사요"));
+			LOCTEXT("Hold","감자 옆에서 우클릭을 2초 동안 눌러요") : LOCTEXT("Buy","토끼 옆에서 우클릭해 새총을 만들어요"));
 	}
 }
 
 void UFarmRunScreen::CompleteLesson()
 {
 	Progress->bTrained = true;
-	Display(Lesson, false);
+	Depart(Lesson, FVector2D(-140, 0));
 	SaveRecord();
 }
 
@@ -237,12 +479,7 @@ void UFarmRunScreen::OnBegin()
 {
 	if (bReady && Page == EPage::Title)
 	{
-		ShowPage(EPage::Playing);
-		Player->StartFarm();
-		if (Camera.IsValid())
-		{
-			Camera->SetLifeSpan(.75f);
-		}
+		Navigate(EAction::Begin);
 	}
 }
 
@@ -262,41 +499,106 @@ void UFarmRunScreen::OnPause()
 	PauseRun();
 }
 
+void UFarmRunScreen::Navigate(EAction Action)
+{
+	if (Pending != EAction::None)
+	{
+		return;
+	}
+	Pending = Action;
+	if (bHelp)
+	{
+		Depart(HelpCard, FVector2D(80, 0));
+	}
+	else if (Page == EPage::Title)
+	{
+		Depart(TitlePane, FVector2D(-180, 0));
+	}
+	else if (Page == EPage::Gifts)
+	{
+		Depart(GiftTable, FVector2D(0, -126));
+	}
+	else
+	{
+		Depart(EndCard, FVector2D(0, 120));
+	}
+	if (Action != EAction::Help && Action != EAction::Return)
+	{
+		Depart(Settings, FVector2D(0, 44));
+	}
+	UFarmSoundManager::Cue(this, Action == EAction::Help ? TEXT("Open") : TEXT("Close"));
+}
+
+void UFarmRunScreen::ContinueNavigation()
+{
+	if (IsMoving(TitlePane) || IsMoving(HelpCard) || IsMoving(EndCard) || IsMoving(GiftTable))
+	{
+		return;
+	}
+	const EAction Action = Pending;
+	Pending = EAction::None;
+	switch (Action)
+	{
+	case EAction::Begin:
+		ShowPage(EPage::Playing);
+		Player->StartFarm();
+		if (Camera.IsValid())
+		{
+			Camera->SetLifeSpan(.75f);
+		}
+		break;
+	case EAction::Resume:
+		Player->SetPause(false);
+		ShowPage(EPage::Playing);
+		Player->SetMenuOpen(false);
+		break;
+	case EAction::Home:
+	case EAction::Retry:
+		bLeaving = true;
+		Player->SetPause(false);
+		UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this)),
+			true, Action == EAction::Retry ? TEXT("Retry") : TEXT(""));
+		break;
+	case EAction::Quit:
+		UKismetSystemLibrary::QuitGame(this, Player.Get(), EQuitPreference::Quit, false);
+		break;
+	case EAction::Help:
+		bHelp = true;
+		Display(Modal, true);
+		Display(HelpCard, true);
+		Arrive(HelpCard, FVector2D(-124, 0), 0.f, .91f);
+		break;
+	case EAction::Return:
+		ShowPage(Page);
+		break;
+	default:
+		break;
+	}
+}
+
 void UFarmRunScreen::OnResume()
 {
-	Player->SetPause(false);
-	ShowPage(EPage::Playing);
-	Player->SetMenuOpen(false);
-	UFarmSoundManager::Cue(this, TEXT("Close"));
+	Navigate(EAction::Resume);
 }
 
 void UFarmRunScreen::OnAgain()
 {
-	bLeaving = true;
-	Player->SetPause(false);
-	UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this)), true, TEXT("Retry"));
+	Navigate(EAction::Retry);
 }
 
 void UFarmRunScreen::OnHome()
 {
-	bLeaving = true;
-	Player->SetPause(false);
-	UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this)));
+	Navigate(EAction::Home);
 }
 
 void UFarmRunScreen::OnExit()
 {
-	UKismetSystemLibrary::QuitGame(this, Player.Get(), EQuitPreference::Quit, false);
+	Navigate(EAction::Quit);
 }
 
 void UFarmRunScreen::OnHelp()
 {
-	bHelp = true;
-	Display(TitlePane, false);
-	Display(Modal, true);
-	Display(EndCard, false);
-	Display(HelpCard, true);
-	UFarmSoundManager::Cue(this, TEXT("Open"));
+	Navigate(EAction::Help);
 }
 
 void UFarmRunScreen::OnRules()
@@ -306,8 +608,7 @@ void UFarmRunScreen::OnRules()
 
 void UFarmRunScreen::OnReturn()
 {
-	ShowPage(Page);
-	UFarmSoundManager::Cue(this, TEXT("Close"));
+	Navigate(EAction::Return);
 }
 
 FReply UFarmRunScreen::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)

@@ -8,6 +8,19 @@ class UTexture2D;
 class UFarmCombatEffects;
 
 UENUM(BlueprintType)
+enum class EFarmIngredient : uint8
+{
+	None, Sprout, Crystal
+};
+
+UENUM(BlueprintType)
+enum class EFarmTechnique : uint8
+{
+	Plain, Pierce, Bounce, Mash, Gratin, Combo, Gust, Burn, Execute, Mark,
+	Fan, Pulse, Rally, Hunter, Income, Lob
+};
+
+UENUM(BlueprintType)
 enum class EFarmWeaponImpact : uint8
 {
 	ByRadius,
@@ -24,14 +37,44 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Weapon")
 	FText DisplayName;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Shop")
+	UPROPERTY(EditDefaultsOnly, Category = "Craft")
 	FText Summary;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (ClampMin = "1", ClampMax = "7"))
 	int32 Volley = 1;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Shop", meta = (ClampMin = "1", Tooltip = "무기를 처음 사는 데 필요한 감자의 수"))
+	UPROPERTY(EditDefaultsOnly, Category = "Craft", meta = (ClampMin = "1", Tooltip = "제작에 필요한 감자 수"))
 	int32 PotatoPrice = 1;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Craft")
+	EFarmIngredient Ingredient = EFarmIngredient::None;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Craft", meta = (ClampMin = "1", EditCondition = "Ingredient != EFarmIngredient::None"))
+	int32 IngredientCount = 1;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Attack")
+	EFarmTechnique Technique = EFarmTechnique::Plain;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Attack")
+	FName FireCue;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Attack")
+	TObjectPtr<UStaticMesh> GroundEffect;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (Units = "s", ClampMin = "0"))
+	float SlowDuration = 0.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (Units = "cm", ClampMin = "0", Tooltip = "명중 후 다음 적으로 옮겨갈 수 있는 최대 거리"))
+	float ArcRange = 0.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Impact")
+	TObjectPtr<UTexture2D> ImpactSheet;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Impact")
+	FIntPoint FrameSize;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Impact")
+	int32 FrameCount = 0;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Weapon")
 	TObjectPtr<UTexture2D> Icon;
@@ -50,6 +93,9 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Weapon")
 	FRotator GripRotation = FRotator::ZeroRotator;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Weapon", meta = (ToolTip = "손 위치를 따라가되 회전은 농부의 정면을 기준으로 적용합니다."))
+	bool bAlignToFacing = false;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Attack")
 	TObjectPtr<UStaticMesh> ProjectileMesh;

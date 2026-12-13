@@ -5,21 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>감자밭 수확 HUD 스프라이트</title>
 <style>
+  @font-face { font-family: Farm; src: url(Fonts/SchoolRoundedSmile-Bold.ttf); }
   * { box-sizing: border-box; }
   body { margin: 0; padding: 32px; color: #344630; background: #f9f6e9; font: 16px system-ui, sans-serif; }
   h1 { font-size: 22px; }
-  .preview { position: relative; min-height: 280px; max-width: 730px; margin-block: 18px; border-radius: 18px;
+  .preview { position: relative; min-height: 545px; max-width: 730px; margin-block: 18px; border-radius: 18px;
     background: linear-gradient(150deg, #8ea66e, #718e58 64%, #a49463); }
   .counter, .prompt { position: absolute; display: flex; align-items: center; background-size: 100% 100%;
     filter: drop-shadow(0 2px 2px #34463054); font-weight: 800; }
   .counter { top: 18px; left: 18px; height: 60px; padding: 0 24px 0 12px; gap: 9px; font-size: 29px; }
-  .prompt { height: 50px; bottom: 34px; left: 50%; transform: translateX(-50%); padding: 0 16px; gap: 9px; font-size: 21px; white-space: nowrap; }
+  .actions { display: grid; justify-items: center; gap: 17px; padding: 109px 0 37px; }
+  .prompt { position: relative; display: inline-flex; padding: 15px 32px 21px 28px; white-space: nowrap;
+    font: 29.33px/1 Farm; align-items: center; filter: none; isolation: isolate; }
+  .prompt::before { position: absolute; inset: 0; z-index: -1; content: ''; border-style: solid;
+    border-width: 30px 31px 36px; border-image: var(--background) 30 31 36 31 fill stretch; }
   .badge-icon, .mouse { position: relative; display: grid; place-items: center; }
   .badge-icon { width: 49px; height: 49px; }
   .badge-icon img { position: absolute; width: 100%; }
-  .mouse { width: 32px; height: 33px; background-size: 100% 100%; }
-  .mouse img { width: 25px; }
-  .ring { width: 24px; height: 24px; border-radius: 50%; border: 3px solid #50713a; border-left-color: #abbe92; }
+  .mouse { width: 48px; height: 48px; margin-right: 15px; background-size: 100% 100%; }
+  .mouse img { width: 36px; }
+  .ring { width: 32px; height: 32px; margin-inline: 4px 14px; border-radius: 50%;
+    border: 3px solid #50713a; border-left-color: #abbe92; }
   .downloads { display: flex; flex-wrap: wrap; gap: 8px; }
   a { color: inherit; padding: 7px 11px; border: 1px solid #abbe92; border-radius: 7px; text-decoration: none; }
 </style>
@@ -28,7 +34,12 @@
 <h1>감자밭 수확 HUD 스프라이트</h1>
 <div class="preview">
   <div class="counter"><span class="badge-icon"><img alt=""><img alt="감자"></span>3</div>
-  <div class="prompt"><span class="ring" aria-hidden="true"></span><span class="mouse"><img alt="오른쪽 마우스 버튼"></span>감자 캐기</div>
+  <div class="actions">
+    <div class="prompt"><span class="ring"></span>감자 캐기</div>
+    <div class="prompt"><span class="ring"></span>빠른 수확 1.4초</div>
+    <div class="prompt">제작소 열기</div>
+    <div class="prompt">포탑 강화</div>
+  </div>
 </div>
 <div class="downloads" aria-label="PNG 다운로드"></div>
 <script>
@@ -68,7 +79,12 @@
 
   const sprites = new Map([
     ['T_FarmCounterFrame', capsule('#fbefbf', '#f4e2a5', '#fff8da')],
-    ['T_FarmPromptFrame', capsule('#e9f2d3', '#d5e5b7', '#f8f7da')],
+    ['T_FarmPromptFrame', draw(124, 84, ctx => {
+      // 고정 폭은 좌우 31, 위 30, 아래 36이다. 그림자까지 아래쪽에 포함한다.
+      roundRect(ctx, 4, 8, 116, 74, 23, '#63853e');
+      roundRect(ctx, 4, 3, 116, 72, 23, fillGradient(ctx, '#f1f6dd', '#d8e9be', 84), '#769050', 3.6);
+      roundRect(ctx, 9, 8, 106, 62, 18, 'transparent', '#ffffef', 3);
+    })],
     ['T_FarmMouseFrame', draw(72, 72, ctx => {
       roundRect(ctx, 2, 2, 68, 68, 18, fillGradient(ctx, '#fff9de', '#fff0c3', 72), '#efe4ba', 2);
     })],
@@ -132,15 +148,24 @@
   ]);
 
   document.querySelector('.counter').style.backgroundImage = 'url(' + sprites.get('T_FarmCounterFrame') + ')';
-  document.querySelector('.prompt').style.backgroundImage = 'url(' + sprites.get('T_FarmPromptFrame') + ')';
-  document.querySelector('.mouse').style.backgroundImage = 'url(' + sprites.get('T_FarmMouseFrame') + ')';
-  document.querySelector('.mouse img').src = sprites.get('T_MouseClick');
+  document.documentElement.style.setProperty('--background', 'url(' + sprites.get('T_FarmPromptFrame') + ')');
+  for (const action of document.querySelectorAll('.prompt')) {
+    const mouse = document.createElement('span');
+    mouse.className = 'mouse';
+    mouse.style.backgroundImage = 'url(' + sprites.get('T_FarmMouseFrame') + ')';
+    const icon = new Image();
+    icon.alt = '마우스 오른쪽 버튼';
+    icon.src = sprites.get('T_MouseClick');
+    mouse.append(icon);
+    action.insertBefore(mouse, action.lastChild);
+  }
   const [patch, potato] = document.querySelectorAll('.badge-icon img');
   patch.src = sprites.get('T_FarmPotatoPatch');
   potato.src = sprites.get('T_PotatoIcon');
 
   for (const [name, png] of sprites) {
     const link = document.createElement('a');
+    link.id = name;
     link.href = png;
     link.download = name + '.png';
     link.textContent = name;

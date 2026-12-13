@@ -1,0 +1,27 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+class UFarmWeaponDefinition;
+class UPotatoWalletComponent;
+
+enum class EFarmUpgrade : uint8 { Power, Speed, Range, Count };
+
+struct FFarmUpgradeQuote
+{
+	float Current = 0.f;
+	float Next = 0.f;
+	int32 Cost = 0;
+};
+
+/** 한 무기 또는 설치된 한 기에 귀속되는 강화 단계. 원본 정의는 읽기만 한다. */
+struct FFarmGearLevels
+{
+	FFarmUpgradeQuote Quote(EFarmUpgrade Stat, const UFarmWeaponDefinition& Base,
+		const UFarmWeaponDefinition& Current, bool bDiscount) const;
+	bool Buy(EFarmUpgrade Stat, const UFarmWeaponDefinition& Base, UFarmWeaponDefinition& Current,
+		UPotatoWalletComponent& Wallet, bool bDiscount = false);
+
+private:
+	uint8 Levels[static_cast<uint8>(EFarmUpgrade::Count)] = {};
+};

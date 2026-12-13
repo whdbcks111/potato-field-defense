@@ -5,6 +5,7 @@
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Inventory/FarmWeaponInventoryComponent.h"
+#include "Inventory/PotatoWalletComponent.h"
 #include "Item/FarmWeaponDefinition.h"
 #include "Gameplay/FarmTurret.h"
 #include "Item/FarmTurretDefinition.h"
@@ -27,25 +28,46 @@ void UFarmWeaponShopRow::SetOffer(UFarmWeaponDefinition& Definition)
 	Weapon = &Definition;
 	WeaponIcon->SetBrushFromTexture(Definition.Icon);
 	WeaponName->SetText(Definition.DisplayName);
-	PriceCount->SetText(FText::Format(LOCTEXT("Detail", "{0}    {1}"), FText::AsNumber(Definition.PotatoPrice), Definition.Summary));
+	PriceCount->SetText(FText::AsNumber(Definition.PotatoPrice));
+	if (ItemSummary)
+	{
+		ItemSummary->SetText(Definition.Summary);
+	}
+	if (Definition.Ingredient != EFarmIngredient::None && IngredientIcon && IngredientPrice)
+	{
+		IngredientIcon->SetBrushFromTexture(Definition.Ingredient == EFarmIngredient::Sprout ? SproutTexture : CrystalTexture);
+		IngredientPrice->SetText(FText::AsNumber(Definition.IngredientCount));
+	}
 }
 
-void UFarmWeaponShopRow::SetUpgrade(AFarmTurret& Tower, EFarmUpgrade Stat, UTexture2D* Icon)
+void UFarmWeaponShopRow::SetUpgrade(AFarmTurret* Tower, EFarmUpgrade Stat, UTexture2D* Icon)
 {
-	Upgrading = &Tower;
+	Upgrading = Tower;
+	bHandUpgrade = Tower == nullptr;
+	if (IngredientGroup)
+	{
+		IngredientGroup->SetVisibility(ESlateVisibility::Collapsed);
+	}
+	if (ItemSummary)
+	{
+		const bool bSupportsCrops = Tower && Tower->GetOffer().Cultivation.IsActive();
+		const FText RangeText = bSupportsCrops ? LOCTEXT("CultivationReach", "농사 효과 범위도 넓어져요") : LOCTEXT("Reach", "더 먼 곳까지 닿아요");
+		ItemSummary->SetText(Stat == EFarmUpgrade::Range ? RangeText :
+			Stat == EFarmUpgrade::Speed ? LOCTEXT("Faster", "더 자주 공격해요") : LOCTEXT("Hit", "한 번에 더 큰 피해를 줘요"));
+	}
 	UpgradeStat = Stat;
 	WeaponIcon->SetBrushFromTexture(Icon);
 }
 
-void UFarmWeaponShopRow::RefreshUpgrade(int32 PotatoCount)
+void UFarmWeaponShopRow::RefreshUpgrade(int32 PotatoCount, const UFarmWeaponInventoryComponent& Inventory)
 {
 	const AFarmTurret* Tower = Upgrading.Get();
-	if (!Tower)
+	if (!Tower && !bHandUpgrade)
 	{
 		OfferButton->SetIsEnabled(false);
 		return;
 	}
-	const FFarmUpgradeQuote Offer = Tower->Quote(UpgradeStat);
+	const FFarmUpgradeQuote Offer = bHandUpgrade ? Inventory.Quote(UpgradeStat) : Tower->Quote(UpgradeStat);
 	const bool bMax = Offer.Cost == 0;
 	const bool bEnough = PotatoCount >= Offer.Cost;
 	const bool bRange = UpgradeStat == EFarmUpgrade::Range;
@@ -63,16 +85,25 @@ void UFarmWeaponShopRow::RefreshUpgrade(int32 PotatoCount)
 	OfferLabel->SetText(bMax ? LOCTEXT("Max", "최대") : bEnough ? LOCTEXT("Enhance", "강화") : LOCTEXT("NeedPotatoes", "감자 부족"));
 }
 
-void UFarmWeaponShopRow::Refresh(int32 PotatoCount, const UFarmWeaponInventoryComponent& Inventory)
+void UFarmWeaponShopRow::Refresh(const UPotatoWalletComponent& Wallet, const UFarmWeaponInventoryComponent& Inventory)
 {
 	if (!Weapon)
 	{
-		RefreshUpgrade(PotatoCount);
+		RefreshUpgrade(Wallet.GetPotatoCount(), Inventory);
 		return;
 	}
 	const bool bOwned = Inventory.Owns(*Weapon);
 	const bool bEquipped = Inventory.GetEquippedWeapon() == Weapon;
-	const bool bAffordable = PotatoCount >= Weapon->PotatoPrice;
+	const bool bAffordable = Wallet.CanCraft(*Weapon);
+	const bool bSpecial = Weapon->Ingredient != EFarmIngredient::None;
+	const FSlateColor Missing(FLinearColor(.64f, .08f, .035f, 1.f));
+	const FSlateColor Enough(FLinearColor(.045f, .082f, .031f, 1.f));
+	PriceCount->SetColorAndOpacity(Wallet.GetPotatoCount() >= Weapon->PotatoPrice ? Enough : Missing);
+	if (IngredientGroup && IngredientPrice)
+	{
+		IngredientGroup->SetVisibility(!bOwned && bSpecial ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		IngredientPrice->SetColorAndOpacity(Wallet.Count(Weapon->Ingredient) >= Weapon->IngredientCount ? Enough : Missing);
+	}
 	PriceGroup->SetVisibility(bOwned ? ESlateVisibility::Hidden : ESlateVisibility::HitTestInvisible);
 	OfferButton->SetIsEnabled(!bEquipped && (bOwned || bAffordable));
 	if (bEquipped)
@@ -85,7 +116,15 @@ void UFarmWeaponShopRow::Refresh(int32 PotatoCount, const UFarmWeaponInventoryCo
 	}
 	else
 	{
-		OfferLabel->SetText(bAffordable ? LOCTEXT("Buy", "구매") : LOCTEXT("NeedPotatoes", "감자 부족"));
+		if (bAffordable)
+		{
+			OfferLabel->SetText(IsTower() ? LOCTEXT("Place", "배치") : LOCTEXT("Craft", "제작"));
+		}
+		else
+		{
+			const FText Need = Weapon->Ingredient == EFarmIngredient::Sprout ? LOCTEXT("Sprouts", "새순 부족") : LOCTEXT("Stones", "결정 부족");
+			OfferLabel->SetText(Wallet.GetPotatoCount() < Weapon->PotatoPrice ? LOCTEXT("NeedPotatoes", "감자 부족") : Need);
+		}
 	}
 }
 
@@ -93,11 +132,12 @@ void UFarmWeaponShopRow::ActivateOffer()
 {
 	if (AFarmPlayerController* Player = GetOwningPlayer<AFarmPlayerController>())
 	{
+		Punch(WeaponIcon, .23f);
 		if (Weapon)
 		{
 			Player->PurchaseOrEquipWeapon(*Weapon);
 		}
-		else if (Upgrading.IsValid())
+		else if (bHandUpgrade || Upgrading.IsValid())
 		{
 			Player->BuyUpgrade(UpgradeStat);
 		}

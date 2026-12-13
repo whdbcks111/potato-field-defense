@@ -15,5 +15,6 @@ public:
 	static FVector GetCursorAim(const APlayerController& Player, APawn& Pawn);
 
 private:
+	int32 AttackNumber = 0;
 	double NextAllowedAttack = 0.0;
 };

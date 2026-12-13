@@ -20,6 +20,6 @@ public:
 	const TArray<TObjectPtr<UFarmWeaponDefinition>>& GetOffers() const { return WeaponOffers; }
 
 private:
-	UPROPERTY(EditAnywhere, Category = "Shop", meta = (Tooltip = "가판대에서 보여 줄 무기와 진열 순서"))
+	UPROPERTY(EditAnywhere, Category = "Shop", meta = (Tooltip = "제작소에 보여 줄 제작법과 표시 순서"))
 	TArray<TObjectPtr<UFarmWeaponDefinition>> WeaponOffers;
 };

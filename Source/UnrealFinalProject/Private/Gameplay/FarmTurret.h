@@ -2,19 +2,11 @@
 
 #include "GameFramework/Actor.h"
 #include "Interaction/FarmInteractableComponent.h"
+#include "Item/FarmGearLevels.h"
 #include "FarmTurret.generated.h"
 
 class UFarmTurretDefinition;
 class UPotatoWalletComponent;
-
-enum class EFarmUpgrade : uint8 { Power, Speed, Range, Count };
-
-struct FFarmUpgradeQuote
-{
-	float Current;
-	float Next;
-	int32 Cost;
-};
 
 UCLASS()
 class UFarmTurretTarget : public UFarmInteractableComponent
@@ -50,6 +42,10 @@ protected:
 private:
 	bool IsFree(const FVector& Location) const;
 	void FindEnemy();
+	void FireAt(class AFarmMonster& Target, float Power, bool bPrimary);
+	float DelayScale(const class UFarmMonsterRegistry& Registry) const;
+	int32 AttackNumber = 0;
+	int32 IncomeWave = 0;
 
 	UPROPERTY()
 	TObjectPtr<UFarmTurretTarget> Footprint;
@@ -63,7 +59,7 @@ private:
 	UPROPERTY()
 	TObjectPtr<UFarmTurretDefinition> Definition;
 
-	uint8 Levels[static_cast<int32>(EFarmUpgrade::Count)] = {};
+	FFarmGearLevels Levels;
 	FTimerHandle AttackTimer;
 	bool bCanInstall = false;
 };

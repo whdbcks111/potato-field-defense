@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8">
+<title>감자밭을 지켜라 · 보상과 재료</title>
+<style>
+@font-face{font-family:Farm;src:url(Fonts/SchoolRoundedSmile-Bold.ttf)}
+body{background:#deeab4;margin:22px;color:#354527;font:19px Farm;text-align:center}
+h1{font-size:29px;margin:18px 0}
+main{display:grid;grid-template-columns:repeat(5,1fr);max-width:1040px;margin:auto;gap:12px}
+article{border-radius:25px;padding:10px 0 15px;background:linear-gradient(#fffdf2,#ffefbb);box-shadow:0 4px 0 #9c773b}
+img{width:114px;height:114px;object-fit:contain;display:block;margin:0 auto 5px}
+a{display:none}
+</style>
+<h1>웨이브 보상과 재료</h1>
+<div hidden><img src="./Art/Gifts4.png" id="atlas4"><img src="./Art/Gifts3.png" id="atlas3"><img id="atlas1" src="./Art/StrawHat.png"></div>
+<main></main>
+<script>
+const lists = [
+  ['Grip 튼튼한 손','Rhythm 경쾌한 박자','Echo 한 번 더','Duel 왕의 도전자',
+    'HarvestMoon 감자 저금통','Gears 튼튼한 톱니','Clock 바쁜 시계','Double 쌍둥이 번개',
+    'Thrift 알뜰살뜰','Shatter 얼음 깨기','Basket 큰 바구니','Rain 단비',
+    'Mulch 든든한 볏짚','Market 단골 선물','Nurse 초록 손길','Cold 찬바람'],
+  ['Ember 작은 불씨','Curse 약점 찾기','Gust 순풍',
+    'Finish 마지막 한 방','+SupplySprout 새순','+SupplyCrystal 결정',
+    '+SupplyPotato 감자','+WoodenSpoon 제작소','+BlueRibbon 클리어'],
+  ['+Icon_Hat 밀짚모자']
+]
+function cuts(counts,n){
+  const result=[0]
+  const size=counts.length/n
+  for(let i=1;i<n;i++){
+    let cut=Math.round(size*i)
+    for(let x=Math.round(size*(i-.19)); x<size*(i+.19);x++){
+      if(counts[x]<counts[cut] || (counts[x]===counts[cut] && Math.abs(x-size*i)<Math.abs(cut-size*i)))cut=x
+    }
+    result.push(cut)
+  }
+  return [...result,counts.length]
+}
+function loadAtlas(index,n){
+  const source=document.getElementById('atlas'+n)
+  const [w,h]=[source.naturalWidth,source.naturalHeight]
+  const canvas=document.createElement('canvas')
+  canvas.width=w; canvas.height=h
+  const ctx=canvas.getContext('2d')
+  ctx.drawImage(source,0,0)
+  const rgba=ctx.getImageData(0,0,w,h).data
+  const mask=(x,y)=>rgba[(y*w+x)*4+3]>36
+  const ys=Array(h).fill(0)
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mask(x,y))ys[y]++
+  const row=cuts(ys,n)
+  for(let j=0;j<n;j++){
+    const xs=Array(w).fill(0)
+    for(let y=row[j];y<row[j+1];y++)for(let x=0;x<w;x++)if(mask(x,y))xs[x]++
+    const col=cuts(xs,n)
+    for(let i=0;i<n;i++){
+      const [name,...label]=lists[index][j*n+i].split(' ')
+      const id='T_'+(name[0]==='+'?name.slice(1):'Gift'+name)
+      let x0=w,x1=0,y0=h,y1=0
+      for(let y=row[j];y<row[j+1];y++)for(let x=col[i];x<col[i+1];x++)if(mask(x,y)){
+        x0=Math.min(x0,x);x1=Math.max(x1,x+1);y0=Math.min(y0,y);y1=Math.max(y1,y+1)
+      }
+      if(x1<=x0 || y1<=y0)throw Error(id)
+      x0=Math.max(col[i],x0-3);x1=Math.min(col[i+1],x1+3)
+      y0=Math.max(row[j],y0-3);y1=Math.min(row[j+1],y1+3)
+      const output=document.createElement('canvas')
+      output.width=output.height=256
+      const paint=output.getContext('2d')
+      paint.imageSmoothingQuality='high'
+      const scale=239/Math.max(x1-x0,y1-y0)
+      const width=(x1-x0)*scale,height=(y1-y0)*scale
+      paint.drawImage(source,x0,y0,x1-x0,y1-y0,128-width/2,128-height/2,width,height)
+      const a=document.createElement('a')
+      a.id=id; a.href=output.toDataURL()
+      const img=new Image()
+      img.src=a.href
+      const tile=document.createElement('article')
+      tile.append(img,a,label.join(' '))
+      document.querySelector('main').append(tile)
+    }
+  }
+}
+window.addEventListener('load',()=>{loadAtlas(0,4);loadAtlas(1,3);loadAtlas(2,1)})
+</script></html>
