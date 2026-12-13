@@ -69,12 +69,16 @@ UE 5.8.4 PIE에서 네 밭의 단계별 메시 40개를 확인했습니다. 다 
 
 ## 농부 캐릭터
 
-`BP_FarmPlayer`의 **Mesh**는 `SKM_Farmer`, **Anim Class**는 `ABP_Farmer`입니다. 농부는 머리가 크고 팔다리가 짧은 약 3등신입니다. 동그란 코와 반달 모양의 웃는 눈을 그린 시안으로 모델을 제작했습니다. 관련 에셋은 `Content/Character/Player/Farmer`에 있습니다.
+`BP_FarmPlayer`의 **Mesh**는 `SKM_Farmer`, **Anim Class**는 `ABP_Farmer`입니다. 농부는 머리가 크고 팔다리가 짧은 약 3등신입니다. 동그란 코에 갈색 타원형 눈과 짧은 일자 입을 사용합니다. 타이틀과 실제 플레이에서 같은 3D 모델을 사용합니다. 관련 에셋은 `Content/Character/Player/Farmer`에 있습니다.
 
 `ABP_Farmer`는 바닥과 평행한 이동 속도를 읽어 `A_Farmer_Idle`과 `A_Farmer_Walk`를 섞습니다. 이동 거리는 Character Movement가 계산하고, 걷기 클립은 제자리에서 반복됩니다. 최고 이동 속도는 495 cm/s이며, `BP_FarmPlayer`의 **Character Movement → Max Walk Speed**에서 조절합니다.
 
 `M_Farmer`와 `M_FarmTree`는 기본 색상 텍스처를 쓰는 불투명 머티리얼입니다. 맵의 **Farm Toon Rendering**이 농부와 나무에 하늘색 그림자와 얇은 외곽선을 적용합니다.
 
-농부와 색상 텍스처는 승인한 ImageGen 시안을 사용해 Meshy Image to 3D API로 생성했습니다. 농부는 UE5 Mannequin 템플릿으로 리깅한 뒤 전용 스켈레톤으로 가져왔습니다. 걷기는 리깅에 포함된 클립이고 대기는 Meshy 라이브러리의 `Idle_02`입니다. 울타리와 밭은 프로젝트에서 제작한 메시와 색상 팔레트를 사용합니다. [Meshy 이용약관](https://www.meshy.ai/terms-of-use)
+농부의 원본은 승인한 ImageGen 시안으로 Meshy Image to 3D API에서 생성했습니다. 이후 선택한 왼쪽 시안에 맞춰 기존 모델을 정면에서 투영한 뒤 ImageGen으로 눈과 입을 수정하고 기존 UV에 다시 구웠습니다. 2048×2048 텍스처는 `T_Farmer_BaseColor`입니다.
+
+`SKM_Farmer`의 예전 눈과 입 굴곡을 다듬고 머리 부분을 세분화했습니다. UV 경계에서 같은 위치의 정점끼리 법선을 맞추고 볼과 턱의 법선을 부드럽게 연결했습니다. 새 정점의 스킨 가중치는 이웃 정점에서 보간했습니다. 기존 애니메이션을 유지하려면 원본과 같은 FBX 임포터와 축 설정을 쓰고 기존 `SK_Farmer`를 지정합니다.
+
+농부는 UE5 Mannequin 템플릿으로 리깅한 뒤 전용 스켈레톤으로 가져왔습니다. 걷기는 리깅에 포함된 클립이고 대기는 Meshy 라이브러리의 `Idle_02`입니다. 울타리와 밭은 프로젝트에서 제작한 메시와 색상 팔레트를 사용합니다. [Meshy 이용약관](https://www.meshy.ai/terms-of-use)
 
 UE 5.8.4에서 농부와 성장 Blueprint를 컴파일했습니다. `L_Farm`의 PIE에서 농부의 걷기와 대기 전환, 울타리 충돌도 확인했습니다. 이동 속도를 바꾼 뒤 같은 길을 W로 이동해 최고 속도 495 cm/s를 측정했고, 키를 놓으면 멈추는 것을 확인했습니다.
