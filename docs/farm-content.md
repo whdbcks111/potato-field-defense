@@ -52,7 +52,7 @@ blender --background --factory-startup --python Tools/Art/render_equipment.py --
 
 [제작소·결과 화면](../Tools/UI/farm-workshop.html), [보상·밀짚모자](../Tools/UI/farm-gifts.html), [감자 HUD](../Tools/UI/farm-hud.html), [체력바](../Tools/UI/farm-crop-health.html)를 브라우저에서 렌더링해 UMG와 연결했다. 보상과 모자의 원본은 [UI 이미지](../Tools/UI/Art)에 있다. [학교안심 둥근미소 라이선스](licenses/SchoolRoundedSmile-OFL.txt)도 참조한다.
 
-[사운드 생성기](../Tools/Audio/farm_score.py)는 외부 녹음 없이 32kHz 음원 71개를 만든다. `DA_FarmSounds`의 배경음 5개와 효과음 66개를 `UFarmSoundManager`에서 사용한다.
+[소리 제작과 원본 출처](farm-audio.md)에 녹음별 저작자, 라이선스, 편집 및 검증 절차를 모았다. `DA_FarmSounds`에는 배경음 5곡, 단계와 결과 알림 7개, 동작 효과음 60개, 교대로 재생할 소리 13개가 있다.
 
 ## PixelFX
 

@@ -7,6 +7,16 @@
 class USoundBase;
 class UAudioComponent;
 
+USTRUCT(BlueprintType)
+struct FFarmSoundVariations
+{
+	GENERATED_BODY()
+
+	/** 같은 효과를 연달아 낼 때 기본 소리 다음으로 재생할 녹음. */
+	UPROPERTY(EditAnywhere, Category = "Audio")
+	TArray<TObjectPtr<USoundBase>> Alternates;
+};
+
 UCLASS(BlueprintType)
 class UFarmSoundBank : public UDataAsset
 {
@@ -15,6 +25,9 @@ class UFarmSoundBank : public UDataAsset
 public:
 	UPROPERTY(EditDefaultsOnly, Category = "Audio")
 	TMap<FName, TObjectPtr<USoundBase>> Clips;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Audio")
+	TMap<FName, FFarmSoundVariations> Variations;
 };
 
 /** PIE 월드별 음악과 효과음. 같은 프레임의 연속 타격은 한 번만 재생한다. */
@@ -38,7 +51,13 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> Track;
 
-	TMap<FName, double> LastPlayed;
+	struct FPlayback
+	{
+		double LastTime = -TNumericLimits<double>::Max();
+		int32 NextIndex = 0;
+	};
+
+	TMap<FName, FPlayback> Playback;
 	FName Current;
 	bool bMusic = true;
 	bool bEffects = true;

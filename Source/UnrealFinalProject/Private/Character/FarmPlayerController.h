@@ -66,7 +66,7 @@ private:
 	bool bMenuOpen = false;
 	bool bFallbackStarted = false;
 	double NextStep = 0;
-	double NextDig = 0;
+	int32 NextHarvestSound = 0;
 	double LastShotTime = -1.;
 	void StopInteraction();
 	void BeginAttack();

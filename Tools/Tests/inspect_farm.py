@@ -133,12 +133,24 @@ def inspect():
     bank = load("/Game/Audio/Harvest/DA_FarmSounds")
     clips = {str(k): sound for k, sound in prop(bank, "clips").items()}
     assert clips and all(s and prop(s, "duration") > 0 for s in clips.values())
+    for key in ("Step", "Rustle", "Dig", "Harvest", "Coin", "Impact", "Hurt", "Burst"):
+        assert key in clips, key
+    variants = {}
+    for key, group in prop(bank, "variations").items():
+        name = str(key)
+        sounds = list(prop(group, "alternates"))
+        assert name in clips and sounds, name
+        assert all(sound and prop(sound, "duration") > 0 and not prop(sound, "looping") for sound in sounds), name
+        paths = [sound.get_path_name() for sound in [clips[name], *sounds]]
+        assert len(paths) == len(set(paths)), name
+        variants[name] = paths[1:]
+    assert {"Step", "Dig", "Harvest", "Impact", "Hurt", "Burst", "Sling"} <= set(variants)
     items = recipes(clips)
     waves, actors, gifts = season(clips)
     hud = widgets()
     report = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_saved_dir())) / "Tests/FarmCatalog.json"
     report.parent.mkdir(parents=True, exist_ok=True)
-    report.write_text(json.dumps(dict(items=items, clips=sorted(clips), actors=actors,
+    report.write_text(json.dumps(dict(items=items, clips=sorted(clips), alternates=variants, actors=actors,
                                       waves=waves, gifts=gifts, hud=hud),
                                  ensure_ascii=False, indent=2), encoding="utf-8")
     ue.log(f"FARM_CATALOG_PASSED {len(items)} / {len(actors)} / {len(gifts)} / {len(clips)}")

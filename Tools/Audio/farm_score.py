@@ -4,7 +4,7 @@ import sys
 import wave
 import numpy as np
 
-out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[2] / "Saved/Codex/HarvestRun/Audio"
+out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[2] / "Saved/Audio/Score"
 out.mkdir(exist_ok=True, parents=True)
 sr = 32000
 rng = np.random.default_rng(71)
@@ -99,40 +99,21 @@ def score(name, bpm, battle):
 score("Orchard",100,False)
 score("Dash",128,True)
 score("Royal",148,True)
-# 이름, 음색, 시작·끝 주파수, 길이. 겹치는 짧은 소리는 한 파일로 내보낸다.
-for name,voice,start,end,length in [
-    ("Step","bump",83,55,.124),("Dig","brush",150,50,.32),("Harvest","wood",330,900,.28),
-    ("Click","wood",630,850,.16),("Open","pluck",380,720,.24),("Close","wood",535,294,.20),
-    ("Place","bump",104,60,.35),("Invalid","bass",211,83,.24),("Sling","pluck",640,165,.19),
-    ("Pop","bump",85,60,.40),("Seed","wood",450,192,.175),("Frost","bell",1340,700,.32),
-    ("Impact","wood",211,78,.20),("Hurt","bass",196,54,.34),("Wilt","brush",120,60,.48),
-    ("Burst","bump",143,76,.45),("Growl","bass",95,48,.59),("Tick","bell",988,960,.20)]:
-    y = note(start,length,voice,end)
-    if name in ("Wilt","Dig","Burst","Hurt","Place","Pop"):
-        y += .67*note(128,length,"wood",90)+.24*note(110,length,"brush")
-    if name in ("Harvest","Frost","Seed","Sling"):
-        y += .24*note(start*1.5,length,"bell",end*1.5)
-    save(name,y,.77)
+
+# 단계와 결과에 쓰는 짧은 선율. 동작별 효과음은 farm_foley.py에서 만든다.
 for name, melody, gap, voice in [
-    ("Buy",[72,79,84],.072,"bell"),("Upgrade",[72,76,79,84,88],.075,"bell"),
     ("Ready",[67,72,76,79],.117,"pluck"),("Wave",[52,55,59,64],.11,"wood"),
     ("Boss",[45,45,40,33],.215,"bass"),("Lost",[76,72,69,67,60],.27,"pipe"),
-    ("Start",[60,67,72,76,79,84],.09,"pluck"),("Coin",[86,91],.051,"bell")]:
+    ("Start",[60,67,72,76,79,84],.09,"pluck")]:
     y=np.zeros(round(sr*(len(melody)*gap+.68)))
     for i,key in enumerate(melody):
         a=round(i*gap*sr)
         b=note(440*2**((key-69)/12),.66,voice)
         y[a:a+len(b)]+=b
     save(name,y,.72)
-# 연쇄 번개는 짧은 전기 잡음과 벨을, 튀김 한 컵은 경쾌한 세 음을 겹친다.
-save("Zap",note(1820,.24,"bass",180)+.65*note(415,.24,"brush")+.32*note(1670,.24,"bell",820),.69)
-corn=np.zeros(round(.34*sr))
-for i,hz in enumerate((620,780,990)):
-    a=round(.043*i*sr)
-    b=note(hz,.21,"pluck",hz*.46)
-    corn[a:a+len(b)]+=b
-save("Corn",corn,.72)
 
+# 효과음 합성기를 분리하기 전과 같은 최종전 타악기 파형을 재현한다.
+rng.standard_normal(150_528)
 
 # 덩굴 대왕은 6/8박자 단조, 엔딩은 3/4박자 장조로 악기와 가락을 바꾼다.
 def finale(roots):
@@ -180,55 +161,7 @@ finale(True)
 finale(False)
 
 
-# 짧은 발사 소리끼리도 공격의 모양을 구별할 수 있게 음색과 타점을 다르게 겹친다.
-gestures = {
-    'Masher': [('pipe',234,113,.32,0),('wood',415,202,.16,.03),('brush',80,80,.19,.11)],
-    'Gratin': [('bump',88,31,.43,0),('brush',92,92,.68,.1),('bell',710,405,.26,.08)],
-    'Tornado': [('pipe',280,970,.43,0),('brush',230,400,.4,.02),('pipe',428,163,.25,.18)],
-    'Skewer': [('wood',1220,295,.12,0),('brush',250,160,.31,.01),('wood',560,84,.14,.05)],
-    'Tater': [('pluck',695,315,.14,0),('wood',592,1360,.16,.11)],
-    'Crisp': [('brush',80,110,.11,0),('wood',1430,340,.1,.035)],
-    'Roast': [('bass',175,76,.28,0),('brush',450,225,.55,.09),('bump',65,41,.2,.17)],
-    'Moon': [('bell',614,285,.46,0),('pipe',1200,166,.34,.05),('brush',366,170,.33,0)],
-    'Petal': [('bell',785,1185,.35,0),('pluck',1047,1397,.24,.05)],
-    'Bloom': [('wood',540,127,.23,0),('bump',112,57,.32,.07),('bell',1094,1590,.37,.13)],
-    'Cactus': [('wood',249,721,.18,0),('brush',123,161,.12,.035),('wood',478,210,.22,.066)],
-    'Honey': [('pipe',317,254,.35,0),('pluck',167,462,.22,.03),('wood',930,1080,.17,.18)],
-    'Chime': [('bell',598,598,.77,0),('bell',898,892,.68,.041),('pipe',1200,1184,.42,.084)],
-    'Pepper': [('brush',80,70,.39,0),('bump',168,85,.19,.09),('wood',876,265,.17,.14)],
-    'Drum': [('bump',133,80,.21,0),('bass',195,96,.24,.048),('bump',180,64,.17,.21)],
-    'Lantern': [('pipe',530,1280,.33,0),('bell',1396,698,.61,.028),('pluck',280,760,.35,.19)],
-    'Clover': [('wood',524,660,.26,0),('bell',1048,1048,.32,.12)],
-    'Soup': [('bump',157,76,.35,0),('pipe',274,589,.29,.07),('wood',487,164,.28,.27)],
-    'Drop': [('bell',936,1324,.31,0),('wood',1650,1760,.25,.042)],
-    'Slam': [('bump',69,48,.58,0),('bass',134,40,.49,.02),('brush',143,89,.34,.04)],
-    'Alert': [('pipe',416,622,.35,0),('pipe',466,698,.33,.19)],
-    # 등장 소리는 역할마다 다른 길이와 음정을 쓴다. 보스의 선율은 일반 등장음보다 길다.
-    'Quickstep': [('wood',415,688,.14,0),('wood',523,944,.17,.09),('pipe',626,277,.22,.19)],
-    'IronBoots': [('bump',64,47,.42,0),('bass',122,41,.5,.02),('bump',72,42,.32,.30)],
-    'Shell': [('bell',298,219,.41,0),('wood',605,194,.16,.13),('bell',292,286,.39,.20)],
-    'Milk': [('bell',822,889,.33,.0),('pipe',659,698,.33,.09),('bell',984,1070,.35,.17)],
-    'Slide': [('brush',197,966,.48,0),('pipe',863,203,.35,.035),('pluck',412,220,.2,.31)],
-    'Spore': [('pipe',142,288,.38,0),('wood',260,105,.18,.13),('wood',406,160,.23,.29)],
-    'Flute': [('pipe',592,588,.22,.0),('pipe',777,784,.21,.13),('pipe',694,653,.42,.27)],
-    'Brute': [('bump',91,32,.47,0),('wood',132,67,.36,.09),('bump',57,38,.45,.22)],
-    'Hex': [('bell',526,178,.47,0),('pipe',420,125,.36,.05),('bell',400,636,.44,.27)],
-    'Chef': [('bump',114,62,.31,0),('bell',441,352,.43,.12),('bell',660,532,.47,.32),('bass',111,56,.68,.42)],
-    'Sage': [('pipe',491,390,.49,.0),('pipe',693,584,.43,.19),('bell',1015,779,.7,.38),('pipe',264,138,.82,.4)],
-    'King': [('bass',220,145,.76,.0),('bump',78,52,.68,.02),('wood',157,152,.3,.28),('bass',159,58,1.04,.33)],
-    'Thorns': [('brush',120,220,.31,0),('bump',106,77,.43,.12),('wood',74,171,.38,.04),('wood',113,66,.47,.25)],
-    'Awaken': [('bass',116,58,1.08,0),('brush',103,184,.86,.05),('wood',74,258,.6,.4),('bass',62,39,1.35,.85)]
-}
-for name, voices in gestures.items():
-    length = max(start+duration for _,_,_,duration,start in voices)
-    clip = np.zeros(round(sr*(length+.03)))
-    for tone,low,high,duration,start in voices:
-        samples = note(low,duration,tone,high)
-        a = round(sr*start)
-        clip[a:a+len(samples)] += samples * (.59 if tone == 'brush' else .8)
-    save(name,clip,.69)
-
-for name,line in [('Select',[76,79,88]),('Gifts',[72,76,79,84,91]),
+for name,line in [('Gifts',[72,76,79,84,91]),
                    ('Fanfare',[60,64,67,72,72,76,79,84,88,91,96])]:
     clip = np.zeros(sr*3)
     for i,key in enumerate(line):

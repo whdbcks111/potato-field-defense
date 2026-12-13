@@ -182,13 +182,8 @@ void AFarmPlayerController::PlayerTick(float DeltaTime)
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (GetPawn() && GetPawn()->GetVelocity().SizeSquared2D() > 10000 && Now >= NextStep)
 	{
-		UFarmSoundManager::Cue(this, TEXT("Step"), .14f);
+		UFarmSoundManager::Cue(this, TEXT("Step"), .23f);
 		NextStep = Now + .28;
-	}
-	if (const auto* Held = Interaction->GetHeldTarget(); Held && Now >= NextDig)
-	{
-		UFarmSoundManager::Cue(this, TEXT("Dig"), .3f);
-		NextDig = Now + Held->GetHoldDuration() * .28;
 	}
 	UpdateWeaponPose();
 	if (Preview)
@@ -542,12 +537,23 @@ void AFarmPlayerController::UpdateHarvestPresentation()
 			Attachments->DetachMesh(HoeSlot);
 			return;
 		}
+		NextHarvestSound = 0;
 		Attachments->SetSlotVisible(WeaponSlot, false);
 		const FVector TowardCrop = (Target->GetComponentLocation() - ControlledPawn->GetActorLocation()).GetSafeNormal2D();
 		if (!TowardCrop.IsNearlyZero())
 		{
 			ControlledPawn->SetActorRotation(FRotator(0, TowardCrop.Rotation().Yaw, 0));
 		}
+	}
+
+	// AM_Farmer_Dig에서 잎을 헤치고 호미를 두 번 내리는 시점. 빠른 수확에도 같은 비율을 쓴다.
+	static constexpr float Beats[] = { .035f, .36f, .655f };
+	const float Progress = Interaction->GetHoldProgress();
+	if (NextHarvestSound < UE_ARRAY_COUNT(Beats) && Progress >= Beats[NextHarvestSound])
+	{
+		const bool bLeaves = NextHarvestSound == 0;
+		UFarmSoundManager::Cue(this, bLeaves ? TEXT("Rustle") : TEXT("Dig"), bLeaves ? .25f : .54f);
+		++NextHarvestSound;
 	}
 
 	const FVector Grip = Mesh->GetSocketLocation(RightHand);

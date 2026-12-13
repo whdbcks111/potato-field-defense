@@ -17,7 +17,7 @@
 - `WBP_FarmRun`은 타이틀, 도움말, 첫 플레이 안내, 일시정지와 결과 화면을 담당한다. `UFarmRunScreen`에서 타이틀 카메라와 조명을 만들고 시작 시 농부의 카메라로 전환한다. `AFarmRaidDirector::StartRun`은 게임 시작 후에만 준비 시간을 잰다.
 - 플레이어의 입력 전환은 `AFarmPlayerController`가 담당한다. 첫 안내 진행과 음악·효과음 설정, 최고 기록은 `UFarmRecord`로 로컬 슬롯 `PotatoRun_1`에 보관한다. 진행 중인 판의 감자 수와 장비는 저장하지 않는다.
 - [버튼과 아이콘 원본](../Tools/UI/farm-run.html)과 투명 로고 `Content/UI/Run/T_FarmLogo`는 각각 교체할 수 있다. 로고에는 ImageGen을 썼다. 농부는 실제 플레이에 쓰는 3D 캐릭터다.
-- `UFarmSoundManager`는 월드별로 `DA_FarmSounds`를 읽는다. 타이틀·준비 시간은 Orchard, 전투는 Dash, 보스전은 Royal, 최종전은 Roots, 클리어는 Victory를 쓴다. `Cue`는 같은 소리의 재생 간격을 제한한다. [악보와 합성기](../Tools/Audio/farm_score.py)는 외부 샘플 없이 32kHz WAV 71개를 만든다.
+- `UFarmSoundManager`는 월드별로 `DA_FarmSounds`를 읽는다. 타이틀·준비 시간은 Orchard, 전투는 Dash, 보스전은 Royal, 최종전은 Roots, 클리어는 Victory를 쓴다. `Cue`는 같은 소리의 재생 간격을 제한한다. 발걸음·호미질·수확·피격처럼 자주 반복되는 소리는 [같은 동작의 여러 녹음](farm-audio.md)을 순서대로 재생한다.
 - [제작소와 결과 화면의 웹 원본](../Tools/UI/farm-workshop.html), [보상과 밀짚모자](../Tools/UI/farm-gifts.html), [실제 모델에서 렌더링한 장비 아이콘](farm-content.md)을 따로 관리한다. 결과 화면이 열린 뒤 막대와 모자가 함께 움직인다. 무한 도전에서는 30웨이브 단위로 눈금이 늘어난다.
 
 ## 모델 제작 기록
