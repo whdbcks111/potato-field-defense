@@ -25,7 +25,8 @@
   .mouse { width: 48px; height: 48px; margin-right: 15px; background-size: 100% 100%; }
   .mouse img { width: 36px; }
   .ring { width: 32px; height: 32px; margin-inline: 4px 14px; border-radius: 50%;
-    border: 3px solid #50713a; border-left-color: #abbe92; }
+    background: conic-gradient(#50713a var(--progress, 0%), #abbe92 0);
+    mask: radial-gradient(closest-side, transparent 77%, black 84%); }
   .downloads { display: flex; flex-wrap: wrap; gap: 8px; }
   a { color: inherit; padding: 7px 11px; border: 1px solid #abbe92; border-radius: 7px; text-decoration: none; }
 </style>
@@ -36,7 +37,7 @@
   <div class="counter"><span class="badge-icon"><img alt=""><img alt="감자"></span>3</div>
   <div class="actions">
     <div class="prompt"><span class="ring"></span>감자 캐기</div>
-    <div class="prompt"><span class="ring"></span>빠른 수확 1.4초</div>
+    <div class="prompt"><span class="ring" style="--progress: 50%"></span>빠른 수확 1.4초</div>
     <div class="prompt">제작소 열기</div>
     <div class="prompt">포탑 강화</div>
   </div>

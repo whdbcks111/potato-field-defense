@@ -388,18 +388,19 @@ int32 UFarmHarvestHUD::NativePaint(const FPaintArgs& Args, const FGeometry& Allo
 		return LastLayer;
 	}
 
-	const FGeometry& Ring = HoldRing->GetCachedGeometry();
+	// 다른 모니터에서 창의 바탕화면 위치가 한 번 더 더해지지 않도록 링의 그리기 좌표를 쓴다.
+	const FGeometry& Ring = HoldRing->GetPaintSpaceGeometry();
 	const FVector2D LocalSize = Ring.GetLocalSize();
 	if (LocalSize.X < 2.0 || LocalSize.Y < 2.0)
 	{
 		return LastLayer;
 	}
-	const FVector2D Center = AllottedGeometry.AbsoluteToLocal(Ring.LocalToAbsolute(LocalSize * .5));
+	const FVector2D Center = LocalSize * .5;
 	const float Radius = FMath::Min(LocalSize.X, LocalSize.Y) * .37f;
-	PaintArc(OutDrawElements, LastLayer + 1, AllottedGeometry, Center, Radius, 1.0f, HoldTrackColor);
+	PaintArc(OutDrawElements, LastLayer + 1, Ring, Center, Radius, 1.0f, HoldTrackColor);
 	if (HoldProgress > 0.0f)
 	{
-		PaintArc(OutDrawElements, LastLayer + 2, AllottedGeometry, Center, Radius, HoldProgress, HoldFillColor);
+		PaintArc(OutDrawElements, LastLayer + 2, Ring, Center, Radius, HoldProgress, HoldFillColor);
 	}
 	return LastLayer + 2;
 }
