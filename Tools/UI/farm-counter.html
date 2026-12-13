@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>가판대 나무 상판</title>
+<style>body{margin:0}canvas{display:block}</style>
+<canvas width="1024" height="512"></canvas>
+<script>
+const c=document.querySelector('canvas').getContext('2d')
+c.fillStyle='#814226'
+c.fillRect(0,0,1024,512)
+function panel(x,y,w,h,r,color){
+  c.fillStyle=color
+  c.beginPath()
+  c.roundRect(x,y,w,h,r)
+  c.fill()
+}
+panel(8,8,1008,496,44,'#f9be68')
+panel(16,16,992,480,36,'#b86730')
+panel(21,21,982,470,30,'#7c3925')
+for(let i=0;i<4;i++){
+  const y=26+116*i
+  panel(27,y,970,112,18,'#b06a38')
+  panel(27,y,970,103,18,['#e49b46','#eaae5b'][i%2])
+  panel(39,y+5,942,8,4,'#ffc478')
+  for(let j=0;j<9;j++){
+    const x=(i*47+j*106)%705+55
+    panel(x,y+21+(j*61+i*31)%70,95+(j*47)%125,5,2,'#a652253f')
+  }
+  for(const x of [65,960]){
+    panel(x-12,y+46,24,24,12,'#a76238')
+    panel(x-11,y+43,22,20,10,'#ffe174')
+  }
+}
+</script>

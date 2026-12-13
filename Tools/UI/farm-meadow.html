@@ -1,0 +1,78 @@
+<!doctype html><meta charset="utf-8"><title>농장 잔디와 흙길</title>
+<style>body{margin:0}canvas{display:block}</style>
+<canvas width="4096" height="4096"></canvas>
+<script>
+const c=document.querySelector('canvas').getContext('2d')
+let seed=4924
+const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+const span=n=>(rand()-.5)*n
+function disc(x,y,w,h,color,rot=0){
+  c.fillStyle=color
+  c.beginPath()
+  c.ellipse(x,y,w,h,rot,0,2*Math.PI)
+  c.fill()
+}
+c.scale(4096/5240,4096/4160)
+c.translate(2620,2080)
+c.fillStyle='#8cad58'
+c.fillRect(-2630,-2090,5260,4180)
+for(let i=0;i<360;i++){
+  const x=span(5300),y=span(4300),r=44+rand()*135
+  const tint=rand()<.5?'#a7c95c26':'#658f492d'
+  c.globalAlpha=.52
+  for(let j=0;j<7;j++)disc(x+span(r*2),y+span(r),r*.62,r*.45,tint,span(.8))
+}
+c.globalAlpha=1
+// 세 잎과 작은 꽃을 섞어 넓은 잔디에도 거리감이 보이게 한다.
+for(let i=0;i<2500;i++){
+  const x=span(5250),y=span(4190),a=rand()*Math.PI
+  const col=rand()<.59?'#658d40a1':'#c6d974ab'
+  const w=3+rand()*4
+  for(let j=-1;j<2;j++){
+    const rot=a+j*.8
+    disc(x+w*Math.cos(rot),y+w*Math.sin(rot),w*1.15,w*.42,col,rot)
+  }
+  if(i%12==0){
+    const r=2+rand()*2.6
+    for(let b=0;b<5;b++)disc(x+r*Math.cos(b*1.257),y+r*Math.sin(b*1.257),r*.84,r*.84,'#fff1a4')
+    disc(x,y,r*.85,r*.85,'#f5b135')
+  }
+}
+const lanes=[[-2800,0,2750,0,146],[450,-2250,450,2210,151],[-1100,0,-1100,1080,134]]
+for(const [width,col] of [[23,'#7b9c47'],[17,'#b2ba5a'],[8,'#c09c65'],[1,'#d0ac78'],[-16,'#dab783']]){
+  for(const [x,y,X,Y,r] of lanes){
+    const n=Math.ceil(Math.hypot(X-x,Y-y)/28)
+    for(let i=0;i<=n;i++){
+      const w=r+width+5*Math.sin(i*.46)+4*Math.sin(i*.12)
+      disc(x+(X-x)*i/n,y+(Y-y)*i/n,w,w,col)
+    }
+  }
+}
+for(const [x,y,X,Y,r] of lanes){
+  const len=Math.hypot(X-x,Y-y)
+  for(let i=0;i<len*.51;i++){
+    const t=rand(),h=span(r*1.9),a=x+(X-x)*t+h*(Y-y)/len,b=y+(Y-y)*t+h*(X-x)/len
+    const w=1.4+rand()**3*12
+    disc(a,b,w,w*.56,rand()<.55?'#b78c565e':'#ffe1a97a',span(.9))
+    if(i%19===0){
+      disc(a,b,13,8,'#b68950')
+      disc(a-2,b,11,8,'#edcb93')
+      disc(a+4,b,4,5,'#f6dcad')
+    }
+  }
+}
+// 토끼 상점 아래 테두리가 둥근 판석을 깐다.
+function slab(x,y,w,h,r,col){
+  c.fillStyle=col
+  c.beginPath()
+  c.roundRect(x,y,w,h,r)
+  c.fill()
+}
+slab(-1360,442,520,635,60,'#88704c')
+for(let n=0;n<7;n++)for(let m=0;m<8;m++){
+  const x=-1354+n*73,y=450+m*78
+  slab(x,y,69,74,15,'#ab895d')
+  slab(x+4,y,66,73,14,['#d6b47d','#e1c590','#dfb683','#ceaa77'][Math.floor(rand()*4)])
+  slab(x+59,y+11,5,41,2,'#f9dfa68c')
+}
+</script>
