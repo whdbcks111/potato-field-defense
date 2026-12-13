@@ -37,10 +37,11 @@
 
 - 고정 규칙은 가장 좁은 소유 범위의 `constexpr` 또는 `const`로 둔다. 에디터 튜닝은 `UPROPERTY`의 적절한 편집 범위와 Category, Tooltip, Units, Clamp 메타데이터를 사용한다. 일반 UE 거리는 cm, 시간은 초로 표현한다. 확정된 런타임 계약을 필드 이름 변경으로 깨뜨리지 않도록 필요한 Core Redirects와 기존 에셋을 확인한다.
 - 여러 에셋이 공유하는 정의는 `UDataAsset`을 사용하고, Asset Manager로 ID·로딩을 관리할 필요가 있을 때 `UPrimaryDataAsset`을 검토한다. 현재 HP·쿨다운·소유자는 해당 런타임 인스턴스에 둔다. 저장·동기화에는 안정적인 ID를 사용한다.
-- 감자밭 장비는 [장비와 부착 API](docs/farm-equipment.md)를 따른다. 같은 방식으로 발사하는 무기는 데이터 에셋과 가판대 목록으로 추가한다. 입력과 UI는 컨트롤러, 구매·소유·장착 선택은 인벤토리, 발사와 재사용 대기는 전투 컴포넌트가 담당한다. 캐릭터에 붙는 표시용 메시의 생성·교체·숨김·해제는 공용 부착 API를 쓴다.
+- 감자밭 장비는 [장비와 부착 API](docs/farm-equipment.md)를 따른다. 같은 방식으로 발사하는 무기는 데이터 에셋과 제작소 목록으로 추가한다. 입력과 UI는 컨트롤러, 재료 검사와 일괄 차감은 지갑, 무기 소유와 장착 선택은 인벤토리, 발사와 재사용 대기는 전투 컴포넌트가 담당한다. 포탑은 배치를 확정할 때만 재료를 차감한다. 포탑 이름은 모델의 모습과 역할을 반영한다. 캐릭터에 붙는 표시용 메시의 생성·교체·숨김·해제는 공용 부착 API를 쓴다.
 - 입력은 Enhanced Input의 Action과 Mapping Context로 작업한다. UI 포커스·입력 모드·커서를 로컬 플레이어 기준으로 관리한다. 마우스 델타와 게임패드 회전 속도의 단위를 구분한다.
 - 이동·충돌은 기존 Movement Component와 충돌 채널·스윕을 우선한다. 물리와 직접 Transform 갱신을 섞을 때 소유자 제외, 초기 겹침, 빠른 이동 관통과 종료 조건을 검증한다. 카메라 갱신 순서는 실제 이동과 Tick 의존성에 맞춘다.
 - 에셋 이동·이름 변경은 Content Browser 또는 Unreal 에셋 도구로 한다. Redirector 정리의 범위를 확인하고 관련 레벨·Blueprint·설정·Soft Reference를 다시 연다. 제작 도구는 지정 범위만 처리하고, 재실행해도 사용자 편집과 기존 연결을 보존하며 필요한 경우 Undo를 지원한다.
+- 캐릭터와 소품, 무기, 포탑, 투사체, 파괴·처치 때 튀는 파편, 지면에 퍼지는 음식 효과를 구·원기둥·납작한 원판 같은 기본 도형의 조합으로 만들지 않는다. 크레딧이나 제작 도구가 부족해도 이 기준을 지킨다. 실제 모델의 고유한 윤곽과 두께, 재질을 살리고 게임 거리와 근접 화면에서 검토한다. 제작소 아이콘은 확정한 3D 모델을 다시 렌더링한다.
 - 새 외부 에셋의 출처와 라이선스를 남긴다. `Intermediate`, `Saved`, `DerivedDataCache`와 생성된 IDE 파일은 소스로 관리하지 않는다.
 
 ## 게임플레이 설계 참고
@@ -52,11 +53,11 @@
 ## UI와 검증
 
 - UI에는 [unreal-ui-design](.agents/skills/unreal-ui-design/SKILL.md)을, 보스의 예고 표시에는 [unreal-boss-attack-telegraph](.agents/skills/unreal-boss-attack-telegraph/SKILL.md)를 적용한다.
-- 작물 성장이나 수확 상호작용은 [unreal-farm-interaction](.agents/skills/unreal-farm-interaction/SKILL.md)을 적용한다.
+- 작물 성장, 농사 지원 포탑과 수확 상호작용은 [unreal-farm-interaction](.agents/skills/unreal-farm-interaction/SKILL.md)을 적용한다.
 - 무기 공격, 감자밭 몬스터와 소환 순서는 [unreal-farm-defense](.agents/skills/unreal-farm-defense/SKILL.md)를 적용한다.
 - 몬스터를 추가할 때는 [공통 몬스터와 소환 순서](docs/farm-defense.md#몬스터-추가와-소환-순서)를 따른다. 조준, 명중, 화면 표시는 공통 타입에 연결한다. 몬스터별 체력과 공격 상태는 해당 인스턴스가 관리한다.
 - PixelFX를 지정하거나 픽셀풍 효과와 스프라이트 시트를 제작할 때는 [pixelfx](.agents/skills/pixelfx/SKILL.md)를 사용한다.
-- 툰 그림자와 외곽선은 현재 맵의 머티리얼 인스턴스와 [프로젝트 시각 기준](docs/farm-play-space.md#툰-그림자와-외곽선)을 따른다. 공용 외곽선과 감자 전용 두께를 구분한다. 실제 해상도에서 얼굴 내부 번짐, 스켈레탈 메시·모프, 그림자·깊이 경계를 확인한다. Custom Depth/Stencil을 쓸 경우 기존 값의 소유권을 확인한다.
+- 툰 그림자와 외곽선은 현재 맵의 머티리얼 인스턴스와 [프로젝트 시각 기준](docs/farm-play-space.md#툰-그림자와-외곽선)을 따른다. 공용 외곽선과 감자 전용 두께를 구분한다. 완숙 표시에서는 추가한 흰 선만 천천히 점멸시킨다. 실제 해상도에서 얼굴 내부 번짐, 스켈레탈 메시·모프, 그림자·깊이 경계를 확인한다. Custom Depth/Stencil을 쓸 경우 기존 값의 소유권을 확인한다.
 - [개발과 검증](docs/development.md)에 따라 Blueprint 컴파일, PIE, C++ 빌드나 패키징 중 변경에 해당하는 항목을 실행한다. 종료 코드와 내부 로그, 저장된 레벨·에셋 결과를 함께 확인한다. 테스트를 위해 운영 타입의 내부 상태를 공개하지 않는다.
 - 설계, API, 검증 기록은 `docs`에 모은다. 실제로 제공되는 API와 검증한 범위를 기록한다. 작업 기록을 외부 서비스에 남길 때는 사용자가 지정한 대상과 범위를 확인한다.
 

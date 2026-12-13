@@ -7,6 +7,8 @@ description: PixelFX에서 픽셀 이펙트와 스프라이트 시트를 검색�
 
 [효과 목록](https://pixelfx.io/effects/)에서 종류와 반복 여부를 확인한다. 웹에서 색을 바꾸고 투명 PNG와 JSON을 받을 수 있다. 로컬 수정은 [Patch의 원본 스킬](https://github.com/patch-gg/pixelfx/blob/5294518ce7c72e48b6100a744596e0acf57f2826/skills/pixelfx/SKILL.md)과 아래 절차를 따른다.
 
+- 타격의 섬광과 잔상은 시트 애니메이션으로, 터져 나오는 잎이나 감자 껍질 같은 입체 파편은 대상에 맞는 전용 메시로 만든다. 엔진 기본 도형으로 파편을 대체하지 않는다. 시트 프레임 수와 크기, 루프 여부, 재생 종료 후 제거까지 확인한다.
+
 ## 로컬에서 검색하고 확인하기
 
 Node.js 18 이상을 사용한다. 이 PC에서는 PowerShell에서 다음처럼 실행한다. 캐시가 없으면 프로젝트 밖의 빈 경로에 [원본 저장소](https://github.com/patch-gg/pixelfx)를 복제해 아래 리비전을 사용한다. 기존 수정본은 덮어쓰지 않는다.
