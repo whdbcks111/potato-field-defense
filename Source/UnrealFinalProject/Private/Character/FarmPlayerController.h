@@ -17,6 +17,7 @@ enum class EFarmIngredient : uint8;
 enum class EFarmUpgrade : uint8;
 class UAnimMontage;
 class USkeletalMeshComponent;
+class USpringArmComponent;
 class UStaticMesh;
 class UFarmAttachmentComponent;
 class UFarmWeaponAttackComponent;
@@ -74,6 +75,16 @@ private:
 	void AttackWithWeapon();
 	void BeginPlacement(UFarmTurretDefinition& Offer);
 	void FinishPlacement(bool bConfirm);
+	void UpdatePlacementCamera(float DeltaTime);
+	void ResetPlacementCamera();
+
+	UPROPERTY(EditDefaultsOnly, Category = "Farm|Camera", meta = (ClampMin = "1.0", ClampMax = "2.0", ToolTip = "포탑 배치 중 농부를 따라가는 카메라의 거리 배율"))
+	float PlacementZoom = 1.55f;
+
+	TWeakObjectPtr<USpringArmComponent> PlacementArm;
+	float NormalArmLength = 0.f;
+	float PlacementBlend = 0.f;
+
 	void RestoreInput();
 
 	UPROPERTY(Transient)

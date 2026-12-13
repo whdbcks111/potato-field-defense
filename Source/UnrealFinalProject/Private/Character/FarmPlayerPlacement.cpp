@@ -2,6 +2,7 @@
 
 #include "Engine/World.h"
 #include "Audio/FarmSoundManager.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "Gameplay/FarmTurret.h"
 #include "Inventory/PotatoWalletComponent.h"
 #include "Item/FarmTurretDefinition.h"
@@ -26,7 +27,42 @@ void AFarmPlayerController::BeginPlacement(UFarmTurretDefinition& Offer)
 		}
 		return;
 	}
+	if (!PlacementArm.IsValid() && GetPawn())
+	{
+		PlacementArm = GetPawn()->FindComponentByClass<USpringArmComponent>();
+		if (PlacementArm.IsValid())
+		{
+			NormalArmLength = PlacementArm->TargetArmLength;
+			PlacementBlend = 0.f;
+		}
+	}
 	CloseWeaponShop();
+}
+
+void AFarmPlayerController::UpdatePlacementCamera(float DeltaTime)
+{
+	USpringArmComponent* Arm = PlacementArm.Get();
+	if (!Arm)
+	{
+		return;
+	}
+	constexpr float BlendSeconds = .38f;
+	PlacementBlend = FMath::FInterpConstantTo(PlacementBlend, IsPlacing() ? 1.f : 0.f, DeltaTime, 1.f / BlendSeconds);
+	const float Alpha = FMath::SmoothStep(0.f, 1.f, PlacementBlend);
+	Arm->TargetArmLength = FMath::Lerp(NormalArmLength, NormalArmLength * PlacementZoom, Alpha);
+	if (!IsPlacing() && PlacementBlend <= 0.f)
+	{
+		ResetPlacementCamera();
+	}
+}
+
+void AFarmPlayerController::ResetPlacementCamera()
+{
+	if (USpringArmComponent* Arm = PlacementArm.Get())
+	{
+		Arm->TargetArmLength = NormalArmLength;
+	}
+	PlacementArm.Reset();
 }
 
 void AFarmPlayerController::FinishPlacement(bool bConfirm)

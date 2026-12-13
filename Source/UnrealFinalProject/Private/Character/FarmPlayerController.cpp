@@ -169,6 +169,7 @@ void AFarmPlayerController::SetupInputComponent()
 void AFarmPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
+	UpdatePlacementCamera(DeltaTime);
 	if (!RunScreen && IsLocalController() && !bFallbackStarted)
 	{
 		bFallbackStarted = true;
@@ -224,6 +225,7 @@ void AFarmPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	EndAttack();
 	FinishPlacement(false);
+	ResetPlacementCamera();
 	Interaction->Reset();
 	StopHarvestPresentation();
 	CloseWeaponShop();
@@ -448,6 +450,7 @@ void AFarmPlayerController::HandlePawnChanged(APawn* PreviousPawn, APawn* NewPaw
 {
 	EndAttack();
 	FinishPlacement(false);
+	ResetPlacementCamera();
 	Interaction->Reset();
 	StopHarvestPresentation();
 	CloseWeaponShop();
