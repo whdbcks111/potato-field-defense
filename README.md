@@ -1,7 +1,8 @@
-# UnrealFinalProject
+# 감자밭을 지켜라!
 
-UE 5.8용 감자밭 디펜스 프로토타입입니다. [UnrealFinalProject.uproject](UnrealFinalProject.uproject)를 열고 **Play**를 누르면 감자밭에서 쿼터뷰로 플레이어를 움직일 수 있습니다.
+UE 5.8로 만든 농장 디펜스 게임입니다. [UnrealFinalProject.uproject](UnrealFinalProject.uproject)를 열고 **Play → 게임 시작**을 누르세요. 감자를 캐서 장비를 사고 고구마 좀비로부터 48포기를 지키세요.
 
+- [첫 플레이와 조작, 소리 설정, 기록](docs/harvest-run.md)
 - [개발 지침](AGENTS.md)
 - [감자밭을 지켜라 기획 초안](docs/potato-field-defense.md)
 - [감자밭 플레이 공간과 캐릭터](docs/farm-play-space.md)
