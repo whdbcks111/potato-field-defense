@@ -360,6 +360,11 @@ void AFarmTurret::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
+int32 AFarmTurret::GetDismantleRefund() const
+{
+	return BaseOffer ? BaseOffer->PotatoPrice / 2 : 0;
+}
+
 FFarmUpgradeQuote AFarmTurret::Quote(EFarmUpgrade Stat) const
 {
 	const bool bDiscount = GetWorld()->GetSubsystem<UFarmPerks>()->Has(EFarmPerk::Thrift);

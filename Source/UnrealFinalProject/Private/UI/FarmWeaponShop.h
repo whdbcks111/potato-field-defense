@@ -32,6 +32,20 @@ protected:
 
 private:
 	bool bDismissing = false;
+	TWeakObjectPtr<AFarmTurret> TowerToDismantle;
+	double ConfirmAfter = 0.0;
+
+	UFUNCTION()
+	void OnDismantle();
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UWidget> DismantleBox;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> DismantleButton;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> DismantleText;
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UWidget> ShopPanel;

@@ -32,6 +32,7 @@ void UFarmWeaponShop::NativeOnInitialized()
 	GearTab->OnClicked.AddDynamic(this, &UFarmWeaponShop::ShowGear);
 	FenceTab->OnClicked.AddDynamic(this, &UFarmWeaponShop::ShowFences);
 	TowerTab->OnClicked.AddDynamic(this, &UFarmWeaponShop::ShowTowers);
+	DismantleButton->OnClicked.AddDynamic(this, &UFarmWeaponShop::OnDismantle);
 	CloseButton->OnClicked.AddDynamic(this, &UFarmWeaponShop::Close);
 }
 
@@ -147,6 +148,39 @@ void UFarmWeaponShop::ShowUpgrades(AFarmTurret& Tower)
 {
 	Catalog->SetVisibility(ESlateVisibility::Collapsed);
 	FillUpgrades(&Tower);
+	TowerToDismantle = &Tower;
+	DismantleBox->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	Arrive(DismantleBox, FVector2D(0, 16), .12f, .93f);
+}
+
+void UFarmWeaponShop::OnDismantle()
+{
+	const AFarmTurret* Tower = TowerToDismantle.Get();
+	if (bDismissing || !Tower)
+	{
+		return;
+	}
+	const double Now = GetWorld()->GetRealTimeSeconds();
+	if (ConfirmAfter == 0.0)
+	{
+		// 한 번의 더블클릭으로 철거까지 이어지지 않게 한다.
+		ConfirmAfter = Now + .4;
+		ShopOffers->SetIsEnabled(false);
+		RecipeTip->SetText(FText::Format(NSLOCTEXT("Farm", "Refund", "감자 {0}개 환급   강화 비용과 특수 재료는 돌려받지 못해요"),
+			FText::AsNumber(Tower->GetDismantleRefund())));
+		DismantleText->SetText(NSLOCTEXT("Farm", "ConfirmDismantle", "철거 확정"));
+		DismantleButton->SetStyle(TowerTab->GetStyle());
+		Punch(DismantleButton, .09f);
+		UFarmSoundManager::Cue(this, TEXT("Click"));
+		return;
+	}
+	if (Now >= ConfirmAfter)
+	{
+		if (auto* Player = GetOwningPlayer<AFarmPlayerController>())
+		{
+			Player->DismantleTower();
+		}
+	}
 }
 
 void UFarmWeaponShop::FillUpgrades(AFarmTurret* Tower)

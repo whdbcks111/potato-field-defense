@@ -36,6 +36,7 @@ public:
 	FFarmUpgradeQuote Quote(EFarmUpgrade Stat) const;
 	bool Upgrade(EFarmUpgrade Stat, UPotatoWalletComponent& Wallet);
 	const UFarmTurretDefinition& GetOffer() const { return *Definition; }
+	int32 GetDismantleRefund() const;
 	int32 GetUpgradeCount() const { return Levels.GetTotalLevel(); }
 	FVector GetStarAnchor() const;
 	float GetLevelChangedAt() const { return LevelChangedAt; }

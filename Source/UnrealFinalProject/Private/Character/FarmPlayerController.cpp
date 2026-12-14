@@ -403,6 +403,23 @@ void AFarmPlayerController::RepairFence(int32 Index)
 	WeaponShop->Refresh();
 }
 
+void AFarmPlayerController::DismantleTower()
+{
+	const auto* Target = Cast<UFarmTurretTarget>(ActiveShop.Get());
+	if (!WeaponShop || !Target || !CanUseFarmMenu(*Target))
+	{
+		return;
+	}
+	auto* Tower = CastChecked<AFarmTurret>(Target->GetOwner());
+	const FVector Position = Tower->GetActorLocation();
+	const int32 Refund = Tower->GetDismantleRefund();
+	if (Tower->Destroy())
+	{
+		CloseWeaponShop();
+		PotatoWallet->StoreHarvest(Refund, Position);
+	}
+}
+
 void AFarmPlayerController::BuyUpgrade(EFarmUpgrade Stat)
 {
 	const auto* Target = ActiveShop.Get();

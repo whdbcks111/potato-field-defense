@@ -35,6 +35,7 @@ public:
 	AFarmPlayerController();
 	bool OpenFarmMenu(UFarmInteractableComponent& Target);
 	void BuyUpgrade(EFarmUpgrade Stat);
+	void DismantleTower();
 	void RepairFence(int32 Index);
 	void SetMenuOpen(bool bOpen);
 	void StartFarm();
