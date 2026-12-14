@@ -22,7 +22,7 @@ public:
 	void ShowPlayHUD(bool bShow);
 	void ShowPlacement(const AFarmTurret* Preview);
 	void SetInitialCount(int32 Count);
-	void ShowInteraction(const UFarmInteractableComponent* Target, float Progress);
+	void ShowInteraction(const UFarmInteractableComponent* Target, float Progress, bool bCursorFocus = false);
 	void ShowIngredient(EFarmIngredient Ingredient, int32 Count, const FVector* Drop);
 	void PlayHarvest(int32 Amount, int32 Total, const FVector& Position);
 	void ShowPotatoSpend(int32 Amount, int32 Total);
@@ -72,6 +72,7 @@ private:
 	float AlertSize = 80.0f;
 
 	TWeakObjectPtr<const AFarmTurret> Placement;
+	TWeakObjectPtr<const AFarmTurret> HoveredTower;
 	TArray<TWeakObjectPtr<UPotatoPlantTarget>> CultivationTargets;
 	UPROPERTY(Transient)
 	FSlateBrush CultivationMarker;

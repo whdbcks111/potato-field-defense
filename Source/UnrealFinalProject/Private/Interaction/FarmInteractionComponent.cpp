@@ -52,7 +52,9 @@ void UFarmInteractionComponent::SetTarget(UFarmInteractableComponent* Target)
 void UFarmInteractionComponent::FindTarget(const APlayerController& Player, const APawn& Pawn)
 {
 	NextScanAt = GetWorld()->GetTimeSeconds() + SearchPeriod;
-	if (auto* Tower = AFarmTurret::FindUpgradeTargetAtCursor(Player))
+	auto* Tower = AFarmTurret::FindUpgradeTargetAtCursor(Player);
+	bCursorFocus = Tower != nullptr;
+	if (Tower)
 	{
 		SetTarget(Tower);
 		return;
@@ -154,6 +156,7 @@ void UFarmInteractionComponent::CancelHold()
 void UFarmInteractionComponent::Reset()
 {
 	CancelHold();
+	bCursorFocus = false;
 	SetTarget(nullptr);
 	LastPawn.Reset();
 }

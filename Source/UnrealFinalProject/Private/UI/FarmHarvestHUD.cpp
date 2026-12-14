@@ -80,8 +80,9 @@ bool UFarmHarvestHUD::Project(const FVector& WorldPosition, FVector2D& OutPositi
 		GetOwningPlayer(), WorldPosition, OutPosition, true);
 }
 
-void UFarmHarvestHUD::ShowInteraction(const UFarmInteractableComponent* Target, float Progress)
+void UFarmHarvestHUD::ShowInteraction(const UFarmInteractableComponent* Target, float Progress, bool bCursorFocus)
 {
+	HoveredTower = bCursorFocus && Target ? Cast<AFarmTurret>(Target->GetOwner()) : nullptr;
 	const bool bShowPrompt = Target != nullptr;
 	if (bShowPrompt != bPromptVisible)
 	{
@@ -374,30 +375,33 @@ int32 UFarmHarvestHUD::PaintGround(const FGeometry& AllottedGeometry, FSlateWind
 {
 	LayerId = PaintWarnings(AllottedGeometry, OutDrawElements, LayerId);
 	LayerId = PaintTowerStars(AllottedGeometry, OutDrawElements, LayerId);
-	if (const AFarmTurret* Ghost = Placement.Get(); Ghost && Ghost->HasCursor())
+	const AFarmTurret* Ghost = Placement.Get();
+	const AFarmTurret* Tower = Ghost ? Ghost : HoveredTower.Get();
+	if (Tower && (!Ghost || Ghost->HasCursor()))
 	{
 		// 쿼터뷰 원근을 반영해 지면의 사거리 경계를 직접 투영한다.
+		const FVector Center = Ghost ? Ghost->GetPreviewPosition() : Tower->GetActorLocation();
 		TArray<FVector2D> RingPoints;
 		constexpr int32 Steps = 72;
 		RingPoints.Reserve(Steps + 1);
 		for (int32 Index = 0; Index <= Steps; ++Index)
 		{
 			const float Angle = Index * UE_TWO_PI / Steps;
-			const FVector Radius = FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0) * Ghost->GetOffer().ProjectileRange;
+			const FVector Radius = FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0) * Tower->GetOffer().ProjectileRange;
 			FVector2D Point;
-			if (Project(Ghost->GetPreviewPosition() + Radius, Point))
+			if (Project(Center + Radius, Point))
 			{
 				RingPoints.Add(Point);
 			}
 		}
-		if (Ghost->CanInstall() && !CultivationTargets.IsEmpty())
+		if (Ghost && Ghost->CanInstall() && !CultivationTargets.IsEmpty())
 		{
 			const float Age = Ghost->GetGameTimeSinceCreation();
 			const float Size = 36.f * FMath::SmoothStep(0.f, .18f, Age);
 			for (const auto& Ref : CultivationTargets)
 			{
 				const UPotatoPlantTarget* Plant = Ref.Get();
-				if (!Plant || !Plant->IsPlantAlive() || !Ghost->GetOffer().Covers(Ghost->GetPreviewPosition(), Plant->GetComponentLocation()))
+				if (!Plant || !Plant->IsPlantAlive() || !Ghost->GetOffer().Covers(Center, Plant->GetComponentLocation()))
 				{
 					continue;
 				}
@@ -416,7 +420,7 @@ int32 UFarmHarvestHUD::PaintGround(const FGeometry& AllottedGeometry, FSlateWind
 		}
 		if (RingPoints.Num() == Steps + 1)
 		{
-			const FLinearColor Color = Ghost->CanInstall() ? FLinearColor(.9f, 1, .52f) : FLinearColor(1, .035f, .055f);
+			const FLinearColor Color = !Ghost || Ghost->CanInstall() ? FLinearColor(.9f, 1, .52f) : FLinearColor(1, .035f, .055f);
 			FSlateDrawElement::MakeLines(OutDrawElements, LayerId++, AllottedGeometry.ToPaintGeometry(),
 				RingPoints, ESlateDrawEffect::None, Color, true, 3.5f);
 		}

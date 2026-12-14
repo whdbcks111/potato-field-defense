@@ -19,6 +19,7 @@ public:
 	void Reset();
 	const UFarmInteractableComponent* GetFocusedTarget() const { return FocusedTarget.Get(); }
 	const UFarmInteractableComponent* GetHeldTarget() const { return HeldTarget.Get(); }
+	bool IsCursorFocus() const { return bCursorFocus; }
 	float GetHoldProgress() const;
 	bool CanInteract(const APawn& Pawn, const UFarmInteractableComponent& Target) const;
 
@@ -30,5 +31,6 @@ private:
 	TWeakObjectPtr<UFarmInteractableComponent> HeldTarget;
 	TWeakObjectPtr<const APawn> LastPawn;
 	double HoldStartedAt = 0;
+	bool bCursorFocus = false;
 	double NextScanAt = 0;
 };

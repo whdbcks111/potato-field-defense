@@ -217,7 +217,7 @@ void AFarmPlayerController::PlayerTick(float DeltaTime)
 	if (FarmHUD)
 	{
 		const UFarmInteractableComponent* Target = Interaction->GetFocusedTarget();
-		FarmHUD->ShowInteraction(Target, Interaction->GetHoldProgress());
+		FarmHUD->ShowInteraction(Target, Interaction->GetHoldProgress(), Interaction->IsCursorFocus());
 	}
 }
 
