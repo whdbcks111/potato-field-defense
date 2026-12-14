@@ -4,7 +4,7 @@
 <title>화면 밖 몬스터 알림</title>
 <style>
 body { background:#f8f4df; font:16px system-ui; color:#344630; margin:30px }
-main { display:flex; align-items:center; background:#b5cf79; padding:20px; width:fit-content; border-radius:24px }
+body > main {flex-direction:column} main { display:flex; align-items:center; background:#b5cf79; padding:20px; width:fit-content; border-radius:24px }
 canvas { width:128px; height:128px }
 a { color:inherit; margin-right:20px }
 </style>
@@ -51,17 +51,53 @@ const face = sprite('T_MonsterAlertFace', c => {
   c.lineWidth = 7
   c.stroke(new Path2D('M 78 78 Q 89 67 106 63'))
 })
+// 보스는 꼬리만 회전하고 금관과 방패는 똑바로 세운다.
+function badge(c,shape,colors,stroke='#54203b',width=9){
+  const path=new Path2D(shape)
+  const grad=c.createLinearGradient(128,35,128,210)
+  colors.forEach((color,i)=>grad.addColorStop(i/(colors.length-1),color))
+  c.lineWidth=width
+  c.strokeStyle=stroke
+  c.stroke(path)
+  c.fillStyle=grad
+  c.fill(path)
+}
+const arrow=sprite('T_BossAlertArrow', c=>{
+  badge(c,'M174 91 Q199 96 243 123 Q250 128 243 133 Q199 160 174 165 Z',['#fffbd2','#ffbb19'],'#fff5ba',15)
+  badge(c,'M174 91 Q199 96 243 123 Q250 128 243 133 Q199 160 174 165 Z',['#fffbd2','#ffbb19'],'#63203b',8)
+})
+const shield=sprite('T_BossAlertShield',c=>{
+  const body='M128 54 Q163 65 202 70 Q213 171 128 218 Q43 171 54 70 Q93 65 128 54 Z'
+  badge(c,body,['#ffdb4f','#ff9228'],'#fff6bb',19)
+  badge(c,body,['#fffa95','#ffad20','#fff381'],'#5f1833',11)
+  badge(c,'M128 68 L188 81 Q196 162 128 200 Q60 162 68 81 Z',['#ff4752','#b51752','#65154f'],'#7c2141',7)
+  c.save()
+  c.translate(128,138)
+  c.scale(.92,.92)
+  c.drawImage(face,-128,-128)
+  c.restore()
+  const crown='M78 84 L65 35 L103 56 L128 18 L153 56 L191 35 L178 84 Q128 74 78 84 Z'
+  badge(c,crown,['#fff58d','#ffcc22'],'#fff4b5',16)
+  badge(c,crown,['#fffda5','#ffb115'],'#73223b',9)
+  badge(c,'M118 59 L128 44 L138 59 L128 72 Z',['#ff5f63','#d40940'],'#a54020',5)
+})
+for (const boss of [false,true]) {
+const strip=document.createElement('main')
+document.querySelector('main').append(strip)
 for (const angle of [0, 45, 145, 210, 270]) {
   const preview = document.createElement('canvas')
-  preview.width = preview.height = 256
+  preview.width = preview.height = boss?320:256
   const c = preview.getContext('2d')
-  c.translate(128,128)
+  c.translate(preview.width/2,preview.height/2)
   c.save()
   c.rotate(angle * Math.PI / 180)
-  c.drawImage(bubble,-128,-128)
+  if(boss)c.scale(1.22,1.22)
+  c.drawImage(boss?arrow:bubble,-128,-128)
   c.restore()
-  c.drawImage(face,-128,-128)
-  document.querySelector('main').append(preview)
+  c.drawImage(boss?shield:face,-128,-128)
+  preview.style.width=preview.style.height=(boss?160:80)+'px'
+  strip.append(preview)
+}
 }
 </script>
 </html>

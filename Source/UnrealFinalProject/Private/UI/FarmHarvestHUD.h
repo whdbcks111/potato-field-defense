@@ -68,6 +68,12 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "Monster Alerts")
 	FSlateBrush MonsterIcon;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Monster Alerts")
+	FSlateBrush BossArrow;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Monster Alerts")
+	FSlateBrush BossBadge;
+
 	UPROPERTY(EditDefaultsOnly, Category = "Monster Alerts", meta = (ClampMin = "24", ClampMax = "128", Tooltip = "꼬리 여백을 포함한 말풍선 크기"))
 	float AlertSize = 80.0f;
 
