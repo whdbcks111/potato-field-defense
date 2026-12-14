@@ -53,6 +53,7 @@ void UFarmRunScreen::NativeOnInitialized()
 	BeginButton->OnClicked.AddDynamic(this, &UFarmRunScreen::OnBegin);
 	HelpButton->OnClicked.AddDynamic(this, &UFarmRunScreen::OnHelp);
 	ExitButton->OnClicked.AddDynamic(this, &UFarmRunScreen::OnExit);
+	PhaseActionButton->OnClicked.AddDynamic(this, &UFarmRunScreen::OnPhaseAction);
 	PauseButton->OnClicked.AddDynamic(this, &UFarmRunScreen::OnPause);
 	SkipButton->OnClicked.AddDynamic(this, &UFarmRunScreen::OnSkip);
 	ResumeButton->OnClicked.AddDynamic(this, &UFarmRunScreen::OnResume);
@@ -259,6 +260,7 @@ void UFarmRunScreen::NativeTick(const FGeometry& Geometry, float Delta)
 		CheckField();
 		if (Page == EPage::Playing)
 		{
+			RefreshPhaseAction();
 			UpdateLesson();
 		}
 	}
@@ -328,6 +330,7 @@ void UFarmRunScreen::CheckField()
 	Field->SetText(FText::Format(LOCTEXT("Field", "밭  {0} / {1}"), Count, InitialPlants));
 	if (Count == 0)
 	{
+		Director->ResetSpeed();
 		Player->SetMenuOpen(true);
 		ShowPage(EPage::Lost);
 		GetWorld()->GetSubsystem<UFarmSoundManager>()->Music(NAME_None);
@@ -471,6 +474,39 @@ void UFarmRunScreen::CompleteLesson()
 	Progress->bTrained = true;
 	Depart(Lesson, FVector2D(-140, 0));
 	SaveRecord();
+}
+
+void UFarmRunScreen::RefreshPhaseAction()
+{
+	const EPhaseAction Action = Director->IsPreparing() ? EPhaseAction::Skip :
+		Director->IsFastForward() ? EPhaseAction::Fast : EPhaseAction::Normal;
+	if (Action == DisplayedAction)
+	{
+		return;
+	}
+	DisplayedAction = Action;
+	const bool bSkip = Action == EPhaseAction::Skip;
+	const bool bFast = Action == EPhaseAction::Fast;
+	const UButton* StyleSource = bSkip ? SkipButton.Get() : bFast ? BeginButton.Get() : PauseButton.Get();
+	PhaseActionButton->SetStyle(StyleSource->GetStyle());
+	PhaseActionText->SetText(bSkip ? LOCTEXT("SkipPrep", "준비 끝내기") :
+		bFast ? LOCTEXT("DoubleSpeed", "2배속") : LOCTEXT("NormalSpeed", "1배속"));
+	Punch(PhaseActionButton, .09f);
+}
+
+void UFarmRunScreen::OnPhaseAction()
+{
+	if (Page != EPage::Playing || Pending != EAction::None || !Director.IsValid() || !Player.IsValid()
+		|| Player->IsShopping() || Player->IsPlacing())
+	{
+		return;
+	}
+	const bool bSkip = DisplayedAction == EPhaseAction::Skip;
+	if (bSkip ? Director->SkipPreparation() : Director->ToggleFastForward())
+	{
+		UFarmSoundManager::Cue(this, TEXT("Click"));
+		RefreshPhaseAction();
+	}
 }
 
 void UFarmRunScreen::OnSkip()

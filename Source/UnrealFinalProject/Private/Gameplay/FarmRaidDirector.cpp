@@ -4,6 +4,7 @@
 #include "Character/FarmMonster.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
 #include "Gameplay/FarmMonsterRegistry.h"
 #include "Gameplay/FarmPerks.h"
 #include "Gameplay/FarmWaveSchedule.h"
@@ -232,6 +233,37 @@ void AFarmRaidDirector::BeginPreparation()
 	GetWorldTimerManager().SetTimer(PhaseTimer, this, &AFarmRaidDirector::BeginWave, Duration);
 }
 
+bool AFarmRaidDirector::SkipPreparation()
+{
+	if (!bStarted || !bPreparing || bChoosing || bVictory || GetWorld()->IsPaused() || GetPlantCount() == 0)
+	{
+		return false;
+	}
+	GetWorldTimerManager().ClearTimer(PhaseTimer);
+	BeginWave();
+	return true;
+}
+
+bool AFarmRaidDirector::ToggleFastForward()
+{
+	if (!bStarted || bPreparing || bChoosing || bVictory || GetWorld()->IsPaused() || GetPlantCount() == 0)
+	{
+		return false;
+	}
+	bFastForward = !bFastForward;
+	UGameplayStatics::SetGlobalTimeDilation(this, bFastForward ? 2.f : 1.f);
+	return true;
+}
+
+void AFarmRaidDirector::ResetSpeed()
+{
+	if (bFastForward)
+	{
+		bFastForward = false;
+		UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+	}
+}
+
 void AFarmRaidDirector::BeginWave()
 {
 	bPreparing = false;
@@ -288,6 +320,7 @@ void AFarmRaidDirector::CheckWaveClear()
 	RemainingAfterTimeout = WaveMonsters.Num() + (bAwaitingFinalBoss ? 1 : 0);
 	if (RemainingAfterTimeout == 0)
 	{
+		ResetSpeed();
 		if (GetPlantCount() == 0)
 		{
 			return;
@@ -370,6 +403,7 @@ void AFarmRaidDirector::CheckFinalBoss()
 
 void AFarmRaidDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	ResetSpeed();
 	GetWorldTimerManager().ClearTimer(SpawnTimer);
 	GetWorldTimerManager().ClearTimer(PhaseTimer);
 	GetWorldTimerManager().ClearTimer(FinalTimer);

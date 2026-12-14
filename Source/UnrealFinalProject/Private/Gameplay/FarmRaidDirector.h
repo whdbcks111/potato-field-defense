@@ -66,6 +66,10 @@ public:
 	FVector2D GetFenceHalfSize() const { return FenceHalfSize; }
 	bool IsBossWave() const { return !bPreparing && HasBoss(WaveNumber); }
 	bool IsPreparing() const { return bPreparing; }
+	bool SkipPreparation();
+	bool ToggleFastForward();
+	bool IsFastForward() const { return bFastForward; }
+	void ResetSpeed();
 	int32 GetWaveNumber() const { return WaveNumber; }
 	int32 GetRemainingAfterTimeout() const { return RemainingAfterTimeout; }
 	double GetPhaseStart() const { return PhaseStart; }
@@ -160,6 +164,7 @@ private:
 	double PhaseStart = 0.0;
 	double PhaseEnd = 0.0;
 	int32 WaveNumber = 0;
+	bool bFastForward = false;
 	bool bPreparing = false;
 	bool bStarted = false;
 	int32 SpawnedCount = 0;

@@ -202,6 +202,19 @@ private:
 	UFUNCTION()
 	void OnPause();
 
+	UFUNCTION()
+	void OnPhaseAction();
+
+	void RefreshPhaseAction();
+	enum class EPhaseAction : uint8 { None, Skip, Normal, Fast };
+	EPhaseAction DisplayedAction = EPhaseAction::None;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> PhaseActionButton;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> PhaseActionText;
+
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> PauseButton;
 
