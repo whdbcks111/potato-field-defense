@@ -62,12 +62,14 @@ void UFarmWeaponShopRow::SetUpgrade(AFarmTurret* Tower, EFarmUpgrade Stat, UText
 	{
 		IngredientGroup->SetVisibility(ESlateVisibility::Collapsed);
 	}
-	if (ItemSummary)
+	const auto* Definition = Tower ? &Tower->GetOffer() : nullptr;
+	if (Definition && (Stat == EFarmUpgrade::Growth || Stat == EFarmUpgrade::Harvest))
 	{
-		const bool bSupportsCrops = Tower && Tower->GetOffer().Cultivation.IsActive();
-		const FText RangeText = bSupportsCrops ? LOCTEXT("CultivationReach", "농사 효과 범위도 넓어져요") : LOCTEXT("Reach", "더 먼 곳까지 닿아요");
-		ItemSummary->SetText(Stat == EFarmUpgrade::Range ? RangeText :
-			Stat == EFarmUpgrade::Speed ? LOCTEXT("Faster", "더 자주 공격해요") : LOCTEXT("Hit", "한 번에 더 큰 피해를 줘요"));
+		Icon = Definition->CultivationIcon;
+	}
+	else if (Definition && (Stat == EFarmUpgrade::Income || Stat == EFarmUpgrade::Rally))
+	{
+		Icon = Definition->Icon;
 	}
 	UpgradeStat = Stat;
 	WeaponIcon->SetBrushFromTexture(Icon);
@@ -96,15 +98,63 @@ void UFarmWeaponShopRow::RefreshUpgrade(const UPotatoWalletComponent& Wallet, co
 		IngredientPrice->SetText(FText::AsNumber(Offer.Required));
 		IngredientPrice->SetColorAndOpacity(Wallet.Count(Offer.Ingredient) < Offer.Required ? Missing : Enough);
 	}
-	const bool bRange = UpgradeStat == EFarmUpgrade::Range;
-	const bool bSpeed = UpgradeStat == EFarmUpgrade::Speed;
-	const float Unit = bRange ? 100.f : 1.f;
-	const FText Label = bRange ? LOCTEXT("Range", "사거리") : bSpeed ? LOCTEXT("Speed", "공격 간격") : LOCTEXT("Power", "공격력");
-	const FText Suffix = bRange ? LOCTEXT("Metres", "m") : bSpeed ? LOCTEXT("Seconds", "초") : FText::GetEmpty();
+	FText Label;
+	FText Suffix;
+	FText Summary;
+	float Current = Offer.Current;
+	float Next = Offer.Next;
+	switch (UpgradeStat)
+	{
+	case EFarmUpgrade::Growth:
+		Label = LOCTEXT("Growth", "성장 속도");
+		Suffix = LOCTEXT("Times", "배");
+		Summary = LOCTEXT("GrowFaster", "범위 안 감자가 더 빨리 자라요");
+		break;
+	case EFarmUpgrade::Income:
+		Label = LOCTEXT("Income", "감자 보상");
+		Suffix = LOCTEXT("Potatoes", "개");
+		Summary = LOCTEXT("FirstShot", "매 웨이브 첫 발에 감자를 얻어요");
+		break;
+	case EFarmUpgrade::Harvest:
+		Label = LOCTEXT("HarvestCut", "수확 단축");
+		Suffix = LOCTEXT("Percent", "%");
+		Current = (1.f - Current) * 100.f;
+		Next = (1.f - Next) * 100.f;
+		Summary = LOCTEXT("DigFaster", "감자를 캐는 시간이 줄어요");
+		break;
+	case EFarmUpgrade::Rally:
+		Label = LOCTEXT("Rally", "연사 지원");
+		Suffix = LOCTEXT("Percent", "%");
+		Summary = LOCTEXT("RallyBonus", "주변 포탑의 공격 간격이 줄어요");
+		break;
+	case EFarmUpgrade::Range:
+		{
+			const bool bSupport = Tower && Tower->GetOffer().Cultivation.IsActive();
+			Label = bSupport ? LOCTEXT("SupportRange", "지원 범위") : LOCTEXT("Range", "사거리");
+			Suffix = LOCTEXT("Metres", "m");
+			Current /= 100.f;
+			Next /= 100.f;
+			Summary = bSupport ? LOCTEXT("SupportReach", "지원과 공격 범위가 함께 넓어져요") : LOCTEXT("Reach", "더 먼 곳까지 닿아요");
+		}
+		break;
+	case EFarmUpgrade::Speed:
+		Label = LOCTEXT("Speed", "공격 간격");
+		Suffix = LOCTEXT("Seconds", "초");
+		Summary = LOCTEXT("Faster", "더 자주 공격해요");
+		break;
+	default:
+		Label = LOCTEXT("Power", "공격력");
+		Summary = LOCTEXT("Hit", "한 번에 더 큰 피해를 줘요");
+		break;
+	}
+	if (ItemSummary)
+	{
+		ItemSummary->SetText(Summary);
+	}
 	FNumberFormattingOptions Format;
 	Format.SetMaximumFractionalDigits(2);
 	WeaponName->SetText(FText::Format(bMax ? LOCTEXT("FinalStat", "{0}  {1}{3}") : LOCTEXT("NextStat", "{0}  {1} → {2}{3}"),
-		Label, FText::AsNumber(Offer.Current / Unit, &Format), FText::AsNumber(Offer.Next / Unit, &Format), Suffix));
+		Label, FText::AsNumber(Current, &Format), FText::AsNumber(Next, &Format), Suffix));
 	PriceGroup->SetVisibility(bMax ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	PriceCount->SetText(FText::AsNumber(Offer.Cost));
 	OfferButton->SetIsEnabled(!bMax && bEnough);

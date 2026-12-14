@@ -5,7 +5,7 @@
 
 class UPotatoWalletComponent;
 
-enum class EFarmUpgrade : uint8 { Power, Speed, Range, Count };
+enum class EFarmUpgrade : uint8 { Power, Speed, Range, Growth, Income, Harvest, Rally, Count };
 
 struct FFarmUpgradeQuote
 {
@@ -19,6 +19,7 @@ struct FFarmUpgradeQuote
 /** 한 무기 또는 설치된 한 기에 귀속되는 강화 단계. 원본 정의는 읽기만 한다. */
 struct FFarmGearLevels
 {
+	static TConstArrayView<EFarmUpgrade> Choices(const UFarmWeaponDefinition& Base);
 	int32 GetTotalLevel() const;
 	FFarmUpgradeQuote Quote(EFarmUpgrade Stat, const UFarmWeaponDefinition& Base,
 		const UFarmWeaponDefinition& Current, bool bDiscount) const;

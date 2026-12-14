@@ -243,18 +243,22 @@ void AFarmTurret::Install()
 float AFarmTurret::DelayScale(const UFarmMonsterRegistry& Registry) const
 {
 	float Scale = GetWorld()->GetSubsystem<UFarmPerks>()->Delay(true);
+	int32 BestRally = 0;
 	for (const auto& Weak : Registry.GetTowers())
 	{
 		const auto* Other = Weak.Get();
 		if (Other && Other != this && Other->Definition->Technique == EFarmTechnique::Rally &&
 			Other->Definition->Covers(Other->GetActorLocation(), GetActorLocation()))
 		{
-			if (Definition->CombatEffects)
-			{
-				AFarmSeedImpact::Play(*GetWorld(), Definition->CombatEffects->Rally, GetActorLocation());
-			}
-			Scale *= .74f;
-			break;
+			BestRally = FMath::Max(BestRally, Other->Definition->RallyReductionPercent);
+		}
+	}
+	if (BestRally > 0)
+	{
+		Scale *= 1.f - .01f * BestRally;
+		if (Definition->CombatEffects)
+		{
+			AFarmSeedImpact::Play(*GetWorld(), Definition->CombatEffects->Rally, GetActorLocation());
 		}
 	}
 	for (const auto& Weak : Registry.GetMonsters())
@@ -319,7 +323,7 @@ void AFarmTurret::FindEnemy()
 				{
 					AFarmSeedImpact::Play(*GetWorld(), Definition->CombatEffects->Income, GetActorLocation());
 				}
-				Raid->Reward(2, GetActorLocation() + FVector(0, 0, 170));
+				Raid->Reward(Definition->IncomePotatoes, GetActorLocation() + FVector(0, 0, 170));
 			}
 		}
 	}
@@ -370,7 +374,7 @@ bool AFarmTurret::Upgrade(EFarmUpgrade Stat, UPotatoWalletComponent& Wallet)
 		return false;
 	}
 	LevelChangedAt = GetWorld()->GetTimeSeconds();
-	if (Stat == EFarmUpgrade::Range)
+	if (Stat == EFarmUpgrade::Range || Stat == EFarmUpgrade::Growth || Stat == EFarmUpgrade::Harvest)
 	{
 		GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->RefreshCultivation(*this);
 	}

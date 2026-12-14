@@ -165,10 +165,11 @@ void UFarmWeaponShop::FillUpgrades(AFarmTurret* Tower)
 	{
 		return;
 	}
-	for (int32 Index = 0; Index < static_cast<int32>(EFarmUpgrade::Count); ++Index)
+	const auto Choices = FFarmGearLevels::Choices(*Item);
+	for (int32 Index = 0; Index < Choices.Num(); ++Index)
 	{
 		auto* Row = CreateWidget<UFarmWeaponShopRow>(GetOwningPlayer(), OfferRowClass);
-		Row->SetUpgrade(Tower, static_cast<EFarmUpgrade>(Index),
+		Row->SetUpgrade(Tower, Choices[Index],
 			UpgradeIcons.IsValidIndex(Index) ? UpgradeIcons[Index].Get() : nullptr);
 		ShopOffers->AddChildToVerticalBox(Row);
 		Arrive(Row, FVector2D(0, 35), .045f * Index, .96f, .24f);

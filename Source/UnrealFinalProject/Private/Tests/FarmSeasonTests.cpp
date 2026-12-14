@@ -257,6 +257,59 @@ bool FFarmCultivationTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmSupportUpgradeTest, "Farm.Cultivation.SupportUpgrades",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FFarmSupportUpgradeTest::RunTest(const FString& Parameters)
+{
+	for (const TCHAR* Path : { TEXT("/Game/Item/Turrets/DA_Drum.DA_Drum"), TEXT("/Game/Item/Turrets/DA_Clover.DA_Clover") })
+	{
+		const auto* Base = LoadObject<UFarmTurretDefinition>(nullptr, Path);
+		if (!TestNotNull(TEXT("지원 포탑"), Base))
+		{
+			return false;
+		}
+		auto* Copy = DuplicateObject<UFarmTurretDefinition>(Base, GetTransientPackage());
+		auto* Wallet = NewObject<UPotatoWalletComponent>();
+		Wallet->StoreHarvest(63, FVector::ZeroVector);
+		FFarmGearLevels Levels;
+		const auto Choices = FFarmGearLevels::Choices(*Base);
+		TestEqual(TEXT("지원 강화 항목 수"), Choices.Num(), 3);
+		TestFalse(TEXT("공격력 강화 차단"), Levels.Buy(EFarmUpgrade::Power, *Base, *Copy, *Wallet));
+		TestFalse(TEXT("공격 간격 강화 차단"), Levels.Buy(EFarmUpgrade::Speed, *Base, *Copy, *Wallet));
+		for (const auto Stat : Choices)
+		{
+			for (int32 Step = 0; Step < 3; ++Step)
+			{
+				const auto Quote = Levels.Quote(Stat, *Base, *Copy, false);
+				for (int32 Index = 0; Index < Quote.Required; ++Index)
+				{
+					Wallet->Collect(Quote.Ingredient, FVector::ZeroVector);
+				}
+				TestTrue(TEXT("지원 강화 성공"), Levels.Buy(Stat, *Base, *Copy, *Wallet));
+				TestEqual(TEXT("예고값과 적용값 일치"), Levels.Quote(Stat, *Base, *Copy, false).Current, Quote.Next);
+			}
+			TestFalse(TEXT("최대 단계 제한"), Levels.Buy(Stat, *Base, *Copy, *Wallet));
+		}
+		TestEqual(TEXT("9회 강화"), Levels.GetTotalLevel(), 9);
+		TestEqual(TEXT("비용 합계"), Wallet->GetPotatoCount(), 0);
+		TestEqual(TEXT("지원 반경 3m 증가"), Copy->ProjectileRange, Base->ProjectileRange + 300.f);
+		TestEqual(TEXT("기본 공격력 유지"), Copy->Damage, Base->Damage);
+		TestEqual(TEXT("기본 발사 간격 유지"), Copy->AttackInterval, Base->AttackInterval);
+		if (Base->Technique == EFarmTechnique::Rally)
+		{
+			TestEqual(TEXT("수확 시간 0.8초"), Copy->Cultivation.HarvestTimeScale * 2.f, .8f);
+			TestEqual(TEXT("주변 포탑 공격 간격 38% 감소"), Copy->RallyReductionPercent, 38);
+		}
+		else
+		{
+			TestEqual(TEXT("성장 빈도 2.25배"), Copy->Cultivation.GrowthRate, 2.25f);
+			TestEqual(TEXT("웨이브 첫 발 보상 5개"), Copy->IncomePotatoes, 5);
+		}
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmEffectsTest, "Farm.Crafting.EffectAssets",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 

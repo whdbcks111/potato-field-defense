@@ -19,6 +19,12 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Cultivation", meta = (Tooltip = "배치 시 이 포탑의 효과를 새로 받는 포기 위에 표시한다."))
 	TObjectPtr<UTexture2D> CultivationIcon;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Support", meta = (ClampMin = "0", ClampMax = "60", Tooltip = "주변 포탑의 공격 간격 감소율(%)"))
+	int32 RallyReductionPercent = 26;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Support", meta = (ClampMin = "0", Tooltip = "웨이브 첫 발에 얻는 감자 수"))
+	int32 IncomePotatoes = 2;
+
 	bool Covers(const FVector& Center, const FVector& Position) const
 	{
 		return FVector::DistSquared2D(Center, Position) <= FMath::Square(ProjectileRange);
