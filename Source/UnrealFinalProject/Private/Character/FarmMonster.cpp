@@ -13,16 +13,20 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Effects/FarmCombatEffects.h"
 #include "Effects/FarmImpactBurst.h"
+#include "Effects/FarmSeedImpact.h"
 #include "Engine/DamageEvents.h"
 #include "Engine/World.h"
 #include "Engine/SkeletalMesh.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "Gameplay/PotatoHarvestComponent.h"
 
 namespace
 {
 	constexpr float KnockbackDuration = .24f;
 	constexpr float DefeatHoldDuration = .45f;
+	constexpr float BossBurstAt = 1.16f;
+	constexpr float BossDefeatDuration = BossBurstAt + .84f;
 }
 
 AFarmMonster::AFarmMonster()
@@ -144,6 +148,11 @@ void AFarmMonster::Tick(float DeltaSeconds)
 			HitFlash.Update(DeltaSeconds, Now < FrostUntil);
 			UpdateStatusEffects(Now);
 		}
+	}
+	if (bBoss && Health <= 0.f && DefeatElapsed < BossBurstAt)
+	{
+		UpdateBossDefeat(DeltaSeconds);
+		return;
 	}
 	if (UpdateKnockback(DeltaSeconds) || Health <= 0.0f)
 	{
@@ -373,16 +382,61 @@ float AFarmMonster::TakeDamage(float DamageAmount, const FDamageEvent& DamageEve
 		GetMesh()->Stop();
 		GetCharacterMovement()->DisableMovement();
 		GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Ignore);
-		SetLifeSpan(DefeatHoldDuration);
+		if (bBoss && HealthIndicator.IsValid())
+		{
+			HealthIndicator->SetVisibility(false);
+		}
+		SetLifeSpan(bBoss ? BossDefeatDuration : DefeatHoldDuration);
 	}
 	return Applied;
+}
+
+void AFarmMonster::UpdateBossDefeat(float DeltaSeconds)
+{
+	DefeatElapsed += DeltaSeconds;
+	const FBoxSphereBounds& Bounds = BodyVisual()->Bounds;
+	const FVector Center = Bounds.Origin;
+	constexpr float Times[] = { .12f, .45f, .72f, .92f };
+	// 몸 둘레에서 점점 짧은 간격으로 터뜨리고, 마지막 폭발 뒤에도 파편은 독립적으로 움직인다.
+	while (CombatEffects && DefeatStep < UE_ARRAY_COUNT(Times) && DefeatElapsed >= Times[DefeatStep])
+	{
+		// 몸 뒤로 섬광이 숨지 않도록 카메라를 향한 면에서 바깥쪽으로 퍼뜨린다.
+		FVector Eye = Center + FVector::UpVector * 1000.;
+		FRotator View = FRotator::ZeroRotator;
+		if (const auto* Player = GetWorld()->GetFirstPlayerController())
+		{
+			Player->GetPlayerViewPoint(Eye, View);
+		}
+		const FVector TowardEye = (Eye - Center).GetSafeNormal();
+		const FVector Right = View.RotateVector(FVector::RightVector);
+		const FVector Up = FVector::CrossProduct(Right, TowardEye).GetSafeNormal();
+		const float Angle = .55f + 2.4f * DefeatStep;
+		const FVector Outward = Right * FMath::Cos(Angle) + Up * FMath::Sin(Angle);
+		const double Radius = FMath::Clamp(Bounds.SphereRadius, 115., 250.);
+		const FVector At = Center + TowardEye * (Radius + 24.) + Outward * (Radius * .59);
+		FFarmBurstSprite Spark = DefeatStep % 2 ? CombatEffects->Critical : CombatEffects->SpudHit;
+		Spark.HeightOffset = 0.f;
+		Spark.Width = 330.f + 46.f * DefeatStep;
+		AFarmSeedImpact::Play(*GetWorld(), Spark, At, Outward * 94.);
+		UFarmSoundManager::Cue(this, TEXT("Burst"), .32f, .88f + DefeatStep * .12f);
+		++DefeatStep;
+	}
+	if (DefeatElapsed >= BossBurstAt)
+	{
+		AFarmImpactBurst::Spawn(*GetWorld(), CombatEffects, EFarmImpactKind::BossDefeat, Center);
+		UFarmSoundManager::Cue(this, TEXT("Burst"), .94f, .66f);
+		SetActorHiddenInGame(true);
+	}
 }
 
 void AFarmMonster::LifeSpanExpired()
 {
 	if (Health <= 0.0f)
 	{
-		AFarmImpactBurst::Spawn(*GetWorld(), CombatEffects, EFarmImpactKind::ZombieDefeat, BodyVisual()->Bounds.Origin);
+		if (!bBoss)
+		{
+			AFarmImpactBurst::Spawn(*GetWorld(), CombatEffects, EFarmImpactKind::ZombieDefeat, BodyVisual()->Bounds.Origin);
+		}
 		if (AFarmRaidDirector* Director = GetWorld()->GetSubsystem<UFarmMonsterRegistry>()->GetDirector())
 		{
 			Director->RollDrop(bBoss, bElite, BodyVisual()->Bounds.Origin);

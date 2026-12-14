@@ -155,6 +155,9 @@ private:
 	double NextAttackAt = 0.0;
 	double ImpactAt = 0.0;
 	float Health = 0.0f;
+	void UpdateBossDefeat(float DeltaSeconds);
+	float DefeatElapsed = 0.f;
+	int32 DefeatStep = 0;
 	float UnslowedSpeed = 0.0f;
 	void UpdateStatusEffects(double Now);
 	double SlowUntil = 0.;

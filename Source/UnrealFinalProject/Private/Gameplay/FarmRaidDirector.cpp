@@ -312,13 +312,20 @@ void AFarmRaidDirector::CheckWaveClear()
 		SpawnMonster();
 		++SpawnedCount;
 	}
-	WaveMonsters.RemoveAllSwap([](const TWeakObjectPtr<AFarmMonster>& Entry)
+	int32 DefeatedBosses = 0;
+	WaveMonsters.RemoveAllSwap([&DefeatedBosses](const TWeakObjectPtr<AFarmMonster>& Entry)
 	{
 		const AFarmMonster* Monster = Entry.Get();
+		if (Monster && Monster->IsBoss() && Monster->GetHealth() <= 0.f)
+		{
+			++DefeatedBosses;
+			return false;
+		}
 		return !Monster || Monster->GetHealth() <= 0.0f;
 	});
-	RemainingAfterTimeout = WaveMonsters.Num() + (bAwaitingFinalBoss ? 1 : 0);
-	if (RemainingAfterTimeout == 0)
+	// 보스 폭발이 끝나기 전에는 결과창을 열지 않고, 쓰러진 보스도 남은 적 수에서 뺀다.
+	RemainingAfterTimeout = WaveMonsters.Num() - DefeatedBosses + (bAwaitingFinalBoss ? 1 : 0);
+	if (RemainingAfterTimeout == 0 && DefeatedBosses == 0)
 	{
 		ResetSpeed();
 		if (GetPlantCount() == 0)

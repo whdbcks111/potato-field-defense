@@ -76,6 +76,17 @@ void AFarmImpactBurst::Start(const UFarmCombatEffects& Effects, EFarmImpactKind 
 		Emit(Effects.Uproot, {Effects.Leaf, 9, 173.f, {185, 355}, 38.f, .68f, 790.f},
 			{Effects.Clod, 11, 207.f, {78, 145}, 23.f, .50f, 380.f});
 		break;
+	case EFarmImpactKind::BossDefeat:
+		{
+			FFarmBurstSprite Flash = Effects.Defeat;
+			Flash.Width = 640.f;
+			Emit(Flash, {Effects.Yam, 38, 420.f, {85, 450}, 54.f, 1.06f, 720.f},
+				{Effects.Leaf, 24, 315.f, {170, 510}, 45.f, 1.22f, 475.f});
+			FFarmBurstSprite Wave = Effects.Shock;
+			Wave.Width = 840.f;
+			AFarmSeedImpact::Play(*GetWorld(), Wave, GetActorLocation());
+		}
+		break;
 	case EFarmImpactKind::ZombieDefeat:
 		Emit(Effects.Defeat, {Effects.Yam, 15, 337.f, {-40, 241}, 30.f, .61f, 750.f},
 			{Effects.Leaf, 6, 212.f, {80, 240}, 25.f, .56f, 630.f});
